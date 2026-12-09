@@ -4,6 +4,7 @@ import { Calendar as CalendarIcon, X } from 'lucide-react';
 import { useState } from 'react';
 import { DayPicker } from 'react-day-picker';
 import { cn } from '@/lib/cn';
+import { useI18n } from '@/lib/i18n';
 import { formatDateValue } from '@cortix/core';
 import type { PropertyConfigMap, PropertySchema } from '@cortix/core';
 import type { PropertyEditorProps } from './TextCell';
@@ -15,6 +16,7 @@ export function DateCell({
   readOnly,
   onChange,
 }: PropertyEditorProps<PropertySchema<'date'>>) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const includeTime = Boolean(
     (property.config as PropertyConfigMap['date'])?.includeTime,
@@ -80,7 +82,7 @@ export function DateCell({
               {formatted}
             </span>
           ) : (
-            <span>{mode === 'field' ? 'Pick a date' : '—'}</span>
+            <span>{mode === 'field' ? t('cells.pickDate') : '—'}</span>
           )}
         </button>
       </Popover.Trigger>
@@ -99,7 +101,7 @@ export function DateCell({
 
           {includeTime && (
             <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#EFECE6] pt-2">
-              <span className="text-xs text-[#6E6A61]">Time</span>
+              <span className="text-xs text-[#6E6A61]">{t('cells.time')}</span>
               <input
                 type="time"
                 value={timeStr}
@@ -127,7 +129,7 @@ export function DateCell({
               }}
               className="rounded px-2 py-1 text-xs font-medium text-[#1C1B18] hover:bg-[#F2EFE9]"
             >
-              Today
+              {t('common.today')}
             </button>
             {strValue && (
               <button
@@ -139,7 +141,7 @@ export function DateCell({
                 className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50"
               >
                 <X size={12} />
-                Clear
+                {t('common.clear')}
               </button>
             )}
           </div>

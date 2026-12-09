@@ -629,3 +629,33 @@ export async function seedMockObjects(
   await dbClient.transaction(statements);
   return count;
 }
+
+export interface WorkspaceBackupSnapshot {
+  version: 1;
+  exportedAt: string;
+  backend: PersistenceBackend;
+  objectTypes: Record<string, unknown>[];
+  objects: Record<string, unknown>[];
+  relations: Record<string, unknown>[];
+  views: Record<string, unknown>[];
+}
+
+export async function exportWorkspaceSnapshot(): Promise<WorkspaceBackupSnapshot> {
+  const [{ backend }, objectTypes, objects, relations, views] = await Promise.all([
+    dbClient.getBackendInfo(),
+    dbClient.query('SELECT * FROM object_types ORDER BY is_system ASC, created_at ASC'),
+    dbClient.query('SELECT * FROM space_objects ORDER BY created_at ASC'),
+    dbClient.query('SELECT * FROM object_relations'),
+    dbClient.query('SELECT * FROM collection_views'),
+  ]);
+
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    backend,
+    objectTypes,
+    objects,
+    relations,
+    views,
+  };
+}

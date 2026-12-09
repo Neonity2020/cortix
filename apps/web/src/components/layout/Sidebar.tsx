@@ -21,9 +21,11 @@ import {
 } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { seedMockObjects } from '@cortix/db';
+import { useI18n } from '@/lib/i18n';
 import { ObjectIcon } from '@/lib/icons';
 import { cn } from '@/lib/cn';
 import { useSchemaStore } from '@/stores/useSchemaStore';
+import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 
 export const SIDEBAR_DEFAULT_WIDTH = 256;
@@ -74,6 +76,12 @@ export function Sidebar({
   const openSchemaModal = useWorkspaceStore((s) => s.openSchemaModal);
   const bumpDataVersion = useWorkspaceStore((s) => s.bumpDataVersion);
   const lastQueryStats = useWorkspaceStore((s) => s.lastQueryStats);
+
+  const spaceName = useSettingsStore((s) => s.spaceName);
+  const spaceSubtitle = useSettingsStore((s) => s.spaceSubtitle);
+  const showQueryStats = useSettingsStore((s) => s.showQueryStats);
+  const openSettings = useSettingsStore((s) => s.openSettings);
+  const { t } = useI18n();
 
   const [seeding, setSeeding] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
@@ -203,7 +211,7 @@ export function Sidebar({
           type="button"
           onClick={onToggleCollapse}
           className="mb-4 flex h-8 w-8 items-center justify-center rounded-lg text-[#6E6A61] transition hover:bg-[#EFECE6] hover:text-[#1C1B18]"
-          title="Expand sidebar"
+          title={t('sidebar.expandSidebar')}
         >
           <PanelLeftOpen size={17} />
         </button>
@@ -235,17 +243,31 @@ export function Sidebar({
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            openSchemaModal();
-            onMobileClose();
-          }}
-          title="New Object Type"
-          className="mt-2 flex h-9 w-9 items-center justify-center rounded-lg text-[#6E6A61] transition hover:bg-[#EFECE6] hover:text-[#1C1B18]"
-        >
-          <Plus size={17} />
-        </button>
+        <div className="mt-2 flex flex-col items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              openSchemaModal();
+              onMobileClose();
+            }}
+            title={t('sidebar.newObjectType')}
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-[#6E6A61] transition hover:bg-[#EFECE6] hover:text-[#1C1B18]"
+          >
+            <Plus size={17} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              openSettings();
+              onMobileClose();
+            }}
+            aria-label={t('sidebar.settings')}
+            title={t('sidebar.settingsTooltip')}
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-[#6E6A61] transition hover:bg-[#EFECE6] hover:text-[#1C1B18]"
+          >
+            <Settings size={17} />
+          </button>
+        </div>
       </aside>
     );
   }
@@ -266,10 +288,10 @@ export function Sidebar({
           </div>
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold tracking-tight text-[#1C1B18]">
-              Cortix
+              {spaceName.trim() || 'Cortix'}
             </div>
             <div className="truncate text-[11px] leading-none text-[#6E6A61]">
-              Personal Object Space
+              {spaceSubtitle.trim() || t('sidebar.defaultSpaceSubtitle')}
             </div>
           </div>
         </div>
@@ -277,7 +299,7 @@ export function Sidebar({
           type="button"
           onClick={onToggleCollapse}
           className="rounded-md p-1.5 text-[#6E6A61] transition hover:bg-[#EFECE6] hover:text-[#1C1B18] max-md:hidden"
-          title="Collapse sidebar"
+          title={t('sidebar.collapseSidebar')}
         >
           <PanelLeftClose size={16} />
         </button>
@@ -285,8 +307,8 @@ export function Sidebar({
           type="button"
           onClick={onMobileClose}
           className="rounded-md p-1.5 text-[#6E6A61] transition hover:bg-[#EFECE6] hover:text-[#1C1B18] md:hidden"
-          aria-label="Close navigation"
-          title="Close navigation"
+          aria-label={t('app.closeNavigation')}
+          title={t('app.closeNavigation')}
         >
           <X size={16} />
         </button>
@@ -296,7 +318,7 @@ export function Sidebar({
       <div className="flex-1 overflow-y-auto px-2.5 py-2">
         <div className="mb-1.5 flex items-center justify-between px-2">
           <span className="text-[11px] font-semibold tracking-wider text-[#8C877C] uppercase">
-            Object Types
+            {t('sidebar.objectTypes')}
           </span>
           <button
             type="button"
@@ -305,22 +327,22 @@ export function Sidebar({
               onMobileClose();
             }}
             className="rounded p-0.5 text-[#6E6A61] transition hover:bg-[#EFECE6] hover:text-[#1C1B18]"
-            title="New Object Type"
+            title={t('sidebar.newObjectType')}
           >
             <Plus size={14} />
           </button>
         </div>
 
-        <nav className="space-y-0.5" aria-label="Object Types">
+        <nav className="space-y-0.5" aria-label={t('sidebar.objectTypes')}>
           {orderedTypeIds.map((typeId) => {
-            const t = typesById[typeId];
-            if (!t) return null;
-            const count = countsByTypeId[t.id] ?? 0;
-            const isActive = activeTypeId === t.id;
+            const tItem = typesById[typeId];
+            if (!tItem) return null;
+            const count = countsByTypeId[tItem.id] ?? 0;
+            const isActive = activeTypeId === tItem.id;
 
             return (
               <div
-                key={t.id}
+                key={tItem.id}
                 className={cn(
                   'group flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition',
                   isActive
@@ -331,17 +353,17 @@ export function Sidebar({
                 <button
                   type="button"
                   onClick={() => {
-                    navigateToType(t.id);
+                    navigateToType(tItem.id);
                     onMobileClose();
                   }}
                   className="flex min-w-0 flex-1 items-center gap-2 text-left"
                 >
-                  <ObjectIcon icon={t.icon} color={t.color} size={16} />
+                  <ObjectIcon icon={tItem.icon} color={tItem.color} size={16} />
                   <span
                     className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: t.color }}
+                    style={{ backgroundColor: tItem.color }}
                   />
-                  <span className="truncate">{t.pluralName}</span>
+                  <span className="truncate">{tItem.pluralName}</span>
                 </button>
 
                 <span
@@ -359,11 +381,11 @@ export function Sidebar({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    openSchemaModal(t.id);
+                    openSchemaModal(tItem.id);
                     onMobileClose();
                   }}
                   className="hidden shrink-0 rounded p-1 text-[#8C877C] hover:bg-[#E7E5E0] hover:text-[#1C1B18] max-md:inline-flex md:group-hover:inline-flex"
-                  title={`Configure ${t.name} schema`}
+                  title={t('sidebar.configureSchema', { name: tItem.name })}
                 >
                   <Settings size={13} />
                 </button>
@@ -381,12 +403,12 @@ export function Sidebar({
           className="mt-2 flex w-full items-center gap-2 rounded-lg border border-dashed border-[#DCD8CF] px-2.5 py-1.5 text-xs font-medium text-[#6E6A61] transition hover:border-[#B9B3A6] hover:bg-[#EFECE6]/60 hover:text-[#1C1B18]"
         >
           <Plus size={14} />
-          <span>New Object Type</span>
+          <span>{t('sidebar.newObjectType')}</span>
         </button>
       </div>
 
-      {/* Footer / Local SQLite engine status & Benchmark tools */}
-      <div className="border-t border-[#E7E5E0] p-2.5">
+      {/* Footer / Local SQLite engine status & Settings */}
+      <div className="space-y-1 border-t border-[#E7E5E0] p-2.5">
         <Popover.Root>
           <Popover.Trigger asChild>
             <button
@@ -397,9 +419,11 @@ export function Sidebar({
                 <Database size={14} className="shrink-0 text-emerald-600" />
                 <span className="truncate font-medium">SQLite · {backendName}</span>
               </span>
-              <span className="rounded bg-[#EFECE6] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-[#4A4740]">
-                {lastQueryStats.durationMs.toFixed(1)} ms
-              </span>
+              {showQueryStats && (
+                <span className="rounded bg-[#EFECE6] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-[#4A4740]">
+                  {lastQueryStats.durationMs.toFixed(1)} ms
+                </span>
+              )}
             </button>
           </Popover.Trigger>
           <Popover.Portal>
@@ -411,12 +435,14 @@ export function Sidebar({
             >
               <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-[#1C1B18]">
                 <Sparkles size={14} className="text-amber-600" />
-                <span>Workspace Engine Tools</span>
+                <span>{t('sidebar.engineToolsTitle')}</span>
               </div>
               <p className="mb-3 text-[11px] leading-relaxed text-[#6E6A61]">
-                Running local <code className="rounded bg-[#F2EFE9] px-1">wa-sqlite</code>{' '}
-                in a Web Worker ({backendName} VFS). Last query returned{' '}
-                {lastQueryStats.count} rows in {lastQueryStats.durationMs.toFixed(1)} ms.
+                {t('sidebar.engineToolsDesc', {
+                  backend: backendName,
+                  count: lastQueryStats.count,
+                  duration: lastQueryStats.durationMs.toFixed(1),
+                })}
               </p>
 
               <div className="space-y-1.5">
@@ -429,10 +455,12 @@ export function Sidebar({
                   <Zap size={13} className="text-amber-600" />
                   <span>
                     {seeding
-                      ? 'Seeding 1,000 objects...'
-                      : `Seed 1,000 ${
-                          (activeTypeId && typesById[activeTypeId]?.pluralName) || 'Objects'
-                        }`}
+                      ? t('sidebar.seeding')
+                      : t('sidebar.seedType', {
+                          name:
+                            (activeTypeId && typesById[activeTypeId]?.pluralName) ||
+                            t('sidebar.objectsFallback'),
+                        })}
                   </span>
                 </button>
 
@@ -442,20 +470,37 @@ export function Sidebar({
                   className="flex w-full items-center gap-2 rounded-lg border border-red-200/80 bg-red-50/50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-50"
                 >
                   <RotateCcw size={13} />
-                  <span>Reset Demo Workspace</span>
+                  <span>{t('sidebar.resetDemoWorkspace')}</span>
                 </button>
               </div>
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root>
+
+        <button
+          type="button"
+          onClick={() => {
+            openSettings();
+            onMobileClose();
+          }}
+          className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs text-[#4A4740] transition hover:bg-[#EFECE6] hover:text-[#1C1B18]"
+        >
+          <span className="flex items-center gap-2">
+            <Settings size={14} className="shrink-0 text-[#6E6A61]" />
+            <span className="font-medium">{t('sidebar.settings')}</span>
+          </span>
+          <kbd className="rounded bg-[#EFECE6] px-1.5 py-0.5 font-mono text-[10px] text-[#6E6A61] max-md:hidden">
+            ⌘,
+          </kbd>
+        </button>
       </div>
 
       <ConfirmDialog
         open={confirmResetOpen}
         onOpenChange={setConfirmResetOpen}
-        title="Reset demo workspace?"
-        description="This deletes all custom object types, objects, relations, and views, then restores the initial seed dataset."
-        confirmLabel="Reset Workspace"
+        title={t('sidebar.resetConfirmTitle')}
+        description={t('sidebar.resetConfirmDesc')}
+        confirmLabel={t('sidebar.resetConfirmAction')}
         destructive
         onConfirm={async () => {
           await resetAllData();
@@ -468,12 +513,12 @@ export function Sidebar({
       <div
         role="separator"
         aria-orientation="vertical"
-        aria-label="Resize sidebar"
+        aria-label={t('sidebar.resizeAriaLabel')}
         aria-valuemin={SIDEBAR_MIN_WIDTH}
         aria-valuemax={SIDEBAR_MAX_WIDTH}
         aria-valuenow={width}
         tabIndex={0}
-        title="Drag to resize · Double-click to reset"
+        title={t('sidebar.resizeTitle')}
         onPointerDown={handleResizePointerDown}
         onDoubleClick={handleResizeDoubleClick}
         onKeyDown={handleResizeKeyDown}

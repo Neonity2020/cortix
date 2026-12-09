@@ -17,6 +17,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { objectRepo } from '@cortix/db';
 import { EMOJI_PRESETS, ICON_NAMES, ObjectIcon } from '@/lib/icons';
 import { cn } from '@/lib/cn';
+import { useI18n } from '@/lib/i18n';
 import { debounce, formatTimestamp } from '@cortix/core';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
@@ -51,6 +52,7 @@ export function ObjectDetailContent({
   onClose,
   onOpenObject,
 }: ObjectDetailContentProps) {
+  const { t } = useI18n();
   const typesById = useSchemaStore((s) => s.typesById);
   const addProperty = useSchemaStore((s) => s.addProperty);
   const upsertSummary = useSchemaStore((s) => s.upsertSummary);
@@ -126,7 +128,7 @@ export function ObjectDetailContent({
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center text-sm text-[#8C877C]">
-        Loading object...
+        {t('detail.loadingObject')}
       </div>
     );
   }
@@ -134,14 +136,14 @@ export function ObjectDetailContent({
   if (!obj || !schema) {
     return (
       <div className="flex h-64 flex-col items-center justify-center gap-2 text-sm text-[#6E6A61]">
-        <p>Object not found.</p>
+        <p>{t('detail.objectNotFound')}</p>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
             className="rounded-lg border border-[#E7E5E0] px-3 py-1 text-xs"
           >
-            Close
+            {t('common.close')}
           </button>
         )}
       </div>
@@ -205,7 +207,7 @@ export function ObjectDetailContent({
               className="inline-flex items-center gap-1 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-1 text-xs font-medium text-[#1C1B18] transition hover:bg-[#EFECE6]"
             >
               <ArrowLeft size={13} />
-              <span>Back ({backStackDepth - 1})</span>
+              <span>{t('detail.backCount', { count: backStackDepth - 1 })}</span>
             </button>
           )}
 
@@ -225,10 +227,10 @@ export function ObjectDetailContent({
               <button
                 type="button"
                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-[#6E6A61] hover:bg-[#F2EFE9] hover:text-[#1C1B18]"
-                title="Set cover"
+                title={t('detail.setCoverTitle')}
               >
                 <ImageIcon size={14} />
-                <span className="hidden sm:inline">Cover</span>
+                <span className="hidden sm:inline">{t('detail.cover')}</span>
               </button>
             </Popover.Trigger>
             <Popover.Portal>
@@ -238,7 +240,7 @@ export function ObjectDetailContent({
                 className="z-[60] w-64 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-3 shadow-xl"
               >
                 <div className="mb-2 text-xs font-semibold text-[#1C1B18]">
-                  Card Cover
+                  {t('detail.cardCover')}
                 </div>
                 <div className="mb-2 grid grid-cols-4 gap-1.5">
                   {COVER_PRESETS.map((grad) => (
@@ -248,7 +250,7 @@ export function ObjectDetailContent({
                       onClick={() => void handleCoverChange(grad)}
                       className="h-7 rounded-md border border-[#E7E5E0]"
                       style={{ background: grad }}
-                      title="Apply gradient cover"
+                      title={t('detail.applyGradient')}
                     />
                   ))}
                 </div>
@@ -257,7 +259,7 @@ export function ObjectDetailContent({
                     type="text"
                     value={coverUrlDraft}
                     onChange={(e) => setCoverUrlDraft(e.target.value)}
-                    placeholder="Image URL..."
+                    placeholder={t('detail.coverUrlPlaceholder')}
                     className="min-w-0 flex-1 rounded-md border border-[#E7E5E0] px-2 py-1 text-xs focus:border-[#1C1B18] focus:outline-none"
                   />
                   <button
@@ -265,7 +267,7 @@ export function ObjectDetailContent({
                     onClick={() => void handleCoverChange(coverUrlDraft.trim() || undefined)}
                     className="rounded-md bg-[#1C1B18] px-2 py-1 text-xs font-medium text-white"
                   >
-                    Set
+                    {t('common.set')}
                   </button>
                 </div>
                 {obj.coverImage && (
@@ -274,7 +276,7 @@ export function ObjectDetailContent({
                     onClick={() => void handleCoverChange(undefined)}
                     className="mt-2 w-full rounded-md py-1 text-xs text-red-600 hover:bg-red-50"
                   >
-                    Remove Cover
+                    {t('detail.removeCover')}
                   </button>
                 )}
               </Popover.Content>
@@ -286,10 +288,10 @@ export function ObjectDetailContent({
               type="button"
               onClick={onExpand}
               className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-[#6E6A61] hover:bg-[#F2EFE9] hover:text-[#1C1B18]"
-              title="Expand to full page"
+              title={t('detail.expandFullPage')}
             >
               <Maximize2 size={14} />
-              <span className="hidden sm:inline">Full page</span>
+              <span className="hidden sm:inline">{t('detail.fullPage')}</span>
             </button>
           )}
 
@@ -297,7 +299,7 @@ export function ObjectDetailContent({
             type="button"
             onClick={() => setConfirmDelete(true)}
             className="rounded-lg p-1.5 text-[#8C877C] hover:bg-red-50 hover:text-red-600"
-            title="Delete object"
+            title={t('detail.deleteObject')}
           >
             <Trash2 size={14} />
           </button>
@@ -307,7 +309,7 @@ export function ObjectDetailContent({
               type="button"
               onClick={onClose}
               className="rounded-lg p-1.5 text-[#6E6A61] hover:bg-[#F2EFE9] hover:text-[#1C1B18]"
-              aria-label="Close modal"
+              aria-label={t('detail.closeModalAria')}
             >
               <X size={16} />
             </button>
@@ -336,7 +338,7 @@ export function ObjectDetailContent({
                 <button
                   type="button"
                   className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] transition hover:bg-[#EFECE6]"
-                  title="Change icon"
+                  title={t('detail.changeIcon')}
                 >
                   <ObjectIcon
                     icon={obj.icon ?? schema.icon}
@@ -391,7 +393,7 @@ export function ObjectDetailContent({
                 }}
                 onBlur={() => {
                   titleFocusedRef.current = false;
-                  const normalizedTitle = titleDraft.trim() || 'Untitled';
+                  const normalizedTitle = titleDraft.trim() || t('common.untitled');
                   if (normalizedTitle !== obj.title) {
                     debouncedSaveTitleAndBody.cancel();
                     const optimisticObj = { ...obj, title: normalizedTitle, plainBody: bodyDraft };
@@ -410,12 +412,14 @@ export function ObjectDetailContent({
                       });
                   }
                 }}
-                placeholder="Untitled"
+                placeholder={t('common.untitled')}
                 className="w-full border-0 bg-transparent text-2xl font-bold tracking-tight text-[#1C1B18] placeholder:text-[#C9C3B8] focus:outline-none"
               />
               <div className="mt-1 text-[11px] text-[#9E998E]">
-                Created {formatTimestamp(obj.createdAt)} · Updated{' '}
-                {formatTimestamp(obj.updatedAt)}
+                {t('detail.createdUpdated', {
+                  created: formatTimestamp(obj.createdAt),
+                  updated: formatTimestamp(obj.updatedAt),
+                })}
               </div>
             </div>
           </div>
@@ -464,7 +468,7 @@ export function ObjectDetailContent({
                     className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-[#6E6A61] transition hover:bg-[#F2EFE9] hover:text-[#1C1B18]"
                   >
                     <Plus size={13} />
-                    <span>Add Property</span>
+                    <span>{t('detail.addProperty')}</span>
                   </button>
                 }
               />
@@ -478,7 +482,7 @@ export function ObjectDetailContent({
           <section className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold tracking-wide text-[#6E6A61] uppercase">
-                Notes
+                {t('detail.notes')}
               </span>
               <div className="inline-flex rounded-md border border-[#E7E5E0] bg-[#FAF9F7] p-0.5 text-[11px]">
                 <button
@@ -489,7 +493,7 @@ export function ObjectDetailContent({
                     bodyMode === 'write' ? 'bg-white text-[#1C1B18]' : 'text-[#6E6A61]',
                   )}
                 >
-                  Write
+                  {t('detail.write')}
                 </button>
                 <button
                   type="button"
@@ -499,7 +503,7 @@ export function ObjectDetailContent({
                     bodyMode === 'preview' ? 'bg-white text-[#1C1B18]' : 'text-[#6E6A61]',
                   )}
                 >
-                  Preview
+                  {t('detail.preview')}
                 </button>
               </div>
             </div>
@@ -519,13 +523,13 @@ export function ObjectDetailContent({
                   debouncedSaveTitleAndBody(obj, titleDraft, next);
                 }}
                 rows={8}
-                placeholder="Write Markdown notes for this object... (Block editor arrives in Phase 2)"
+                placeholder={t('detail.notesPlaceholder')}
                 className="min-h-[180px] w-full resize-y rounded-xl border border-[#E7E5E0] bg-[#FAF9F7]/40 p-3.5 text-sm leading-relaxed text-[#1C1B18] placeholder:text-[#A8A296] focus:border-[#1C1B18] focus:bg-white focus:outline-none"
               />
             ) : (
               <div className="min-h-[180px] whitespace-pre-wrap rounded-xl border border-[#E7E5E0] bg-white p-4 text-sm leading-relaxed text-[#1C1B18]">
                 {bodyDraft || (
-                  <span className="text-[#A8A296]">Nothing written yet.</span>
+                  <span className="text-[#A8A296]">{t('detail.nothingWritten')}</span>
                 )}
               </div>
             )}
@@ -536,9 +540,11 @@ export function ObjectDetailContent({
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title={`Delete "${obj.title || 'Untitled'}"?`}
-        description="This permanently deletes this object and removes any links pointing to it."
-        confirmLabel="Delete Object"
+        title={t('detail.confirmDeleteTitle', {
+          name: obj.title || t('common.untitled'),
+        })}
+        description={t('detail.confirmDeleteDesc')}
+        confirmLabel={t('detail.confirmDeleteAction')}
         destructive
         onConfirm={handleDeleteObject}
       />

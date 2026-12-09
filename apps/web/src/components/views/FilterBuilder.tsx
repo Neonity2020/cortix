@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { getOperatorsForPropertyType } from '@cortix/db';
 import { objectRepo } from '@cortix/db';
 import { cn } from '@/lib/cn';
+import { getLocalizedOperatorLabel, useI18n } from '@/lib/i18n';
 import { generateId } from '@cortix/core';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import type {
@@ -42,6 +43,7 @@ function RelationFilterValuePicker({
   value: string;
   onChange: (val: string) => void;
 }) {
+  const { t } = useI18n();
   const [options, setOptions] = useState<ObjectSummary[]>([]);
   useEffect(() => {
     let active = true;
@@ -59,10 +61,10 @@ function RelationFilterValuePicker({
       onChange={(e) => onChange(e.target.value)}
       className="h-7 min-w-[120px] flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
     >
-      <option value="">Select object...</option>
+      <option value="">{t('filter.selectObject')}</option>
       {options.map((o) => (
         <option key={o.id} value={o.id}>
-          {o.title || 'Untitled'}
+          {o.title || t('common.untitled')}
         </option>
       ))}
     </select>
@@ -80,6 +82,8 @@ function FilterValueInput({
   kind: PropertyType | SystemPropertyKey;
   onChange: (nextVal: unknown) => void;
 }) {
+  const { t } = useI18n();
+
   if (rule.operator === 'is_empty' || rule.operator === 'is_not_empty') {
     return null;
   }
@@ -91,8 +95,8 @@ function FilterValueInput({
         onChange={(e) => onChange(e.target.value === 'true')}
         className="h-7 min-w-[100px] flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
       >
-        <option value="true">Checked</option>
-        <option value="false">Unchecked</option>
+        <option value="true">{t('filter.checked')}</option>
+        <option value="false">{t('filter.unchecked')}</option>
       </select>
     );
   }
@@ -107,7 +111,7 @@ function FilterValueInput({
         onChange={(e) => onChange(e.target.value)}
         className="h-7 min-w-[120px] flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
       >
-        <option value="">Select option...</option>
+        <option value="">{t('filter.selectOption')}</option>
         {options.map((opt) => (
           <option key={opt.id} value={opt.id}>
             {opt.label}
@@ -136,7 +140,7 @@ function FilterValueInput({
         step="any"
         value={rule.value === undefined || rule.value === null ? '' : String(rule.value)}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Value..."
+        placeholder={t('filter.valuePlaceholder')}
         className="h-7 w-24 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
       />
     );
@@ -158,7 +162,7 @@ function FilterValueInput({
       type="text"
       value={typeof rule.value === 'string' ? rule.value : ''}
       onChange={(e) => onChange(e.target.value)}
-      placeholder="Value..."
+      placeholder={t('filter.valuePlaceholder')}
       className="h-7 min-w-[110px] flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
     />
   );
@@ -170,6 +174,7 @@ export function FilterBuilder({
   conjunction,
   onChange,
 }: FilterBuilderProps) {
+  const { locale, t } = useI18n();
   const [open, setOpen] = useState(false);
   useSchemaStore((s) => s.typesById); // subscribe to option label updates
 
@@ -213,7 +218,7 @@ export function FilterBuilder({
           )}
         >
           <Filter size={13} />
-          <span>Filter</span>
+          <span>{t('filter.label')}</span>
           {filters.length > 0 && (
             <span className="rounded-full bg-amber-200/80 px-1.5 text-[10px] font-semibold">
               {filters.length}
@@ -230,7 +235,7 @@ export function FilterBuilder({
         >
           <div className="mb-2.5 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-[#1C1B18]">Filters</span>
+              <span className="text-xs font-semibold text-[#1C1B18]">{t('filter.heading')}</span>
               {filters.length > 1 && (
                 <div className="inline-flex rounded-md border border-[#E7E5E0] bg-[#FAF9F7] p-0.5 text-[11px]">
                   <button
@@ -243,7 +248,7 @@ export function FilterBuilder({
                         : 'text-[#6E6A61]',
                     )}
                   >
-                    AND
+                    {t('common.and')}
                   </button>
                   <button
                     type="button"
@@ -255,7 +260,7 @@ export function FilterBuilder({
                         : 'text-[#6E6A61]',
                     )}
                   >
-                    OR
+                    {t('common.or')}
                   </button>
                 </div>
               )}
@@ -268,7 +273,7 @@ export function FilterBuilder({
                 className="inline-flex items-center gap-1 text-[11px] text-[#6E6A61] hover:text-red-600"
               >
                 <X size={12} />
-                Clear all
+                {t('common.clearAll')}
               </button>
             )}
           </div>
@@ -276,7 +281,7 @@ export function FilterBuilder({
           <div className="space-y-2">
             {filters.length === 0 ? (
               <div className="rounded-lg border border-dashed border-[#E7E5E0] py-4 text-center text-xs text-[#8C877C]">
-                No filters applied. Add a condition to narrow objects.
+                {t('filter.empty')}
               </div>
             ) : (
               filters.map((rule, index) => {
@@ -286,8 +291,12 @@ export function FilterBuilder({
 
                 return (
                   <div key={rule.id} className="flex flex-wrap items-center gap-1.5">
-                    <span className="w-11 shrink-0 text-[11px] font-medium text-[#8C877C]">
-                      {index === 0 ? 'Where' : conjunction.toUpperCase()}
+                    <span className="w-14 shrink-0 text-[11px] font-medium text-[#8C877C]">
+                      {index === 0
+                        ? t('common.where')
+                        : conjunction === 'and'
+                          ? t('common.and')
+                          : t('common.or')}
                     </span>
 
                     <select
@@ -304,14 +313,14 @@ export function FilterBuilder({
                       }}
                       className="h-7 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
                     >
-                      <option value="title">Title</option>
+                      <option value="title">{t('common.title')}</option>
                       {schema.properties.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name}
                         </option>
                       ))}
-                      <option value="createdAt">Created At</option>
-                      <option value="updatedAt">Updated At</option>
+                      <option value="createdAt">{t('common.createdAt')}</option>
+                      <option value="updatedAt">{t('common.updatedAt')}</option>
                     </select>
 
                     <select
@@ -325,7 +334,7 @@ export function FilterBuilder({
                     >
                       {operators.map((op) => (
                         <option key={op.value} value={op.value}>
-                          {op.label}
+                          {getLocalizedOperatorLabel(locale, op.value, kind)}
                         </option>
                       ))}
                     </select>
@@ -341,7 +350,7 @@ export function FilterBuilder({
                       type="button"
                       onClick={() => removeRule(rule.id)}
                       className="rounded p-1 text-[#8C877C] hover:bg-red-50 hover:text-red-600"
-                      aria-label="Remove filter"
+                      aria-label={t('filter.removeFilter')}
                     >
                       <Trash2 size={13} />
                     </button>
@@ -357,7 +366,7 @@ export function FilterBuilder({
             className="mt-3 inline-flex items-center gap-1 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-2.5 py-1.5 text-xs font-medium text-[#1C1B18] hover:bg-[#EFECE6]"
           >
             <Plus size={13} />
-            <span>Add Filter</span>
+            <span>{t('filter.addFilter')}</span>
           </button>
         </Popover.Content>
       </Popover.Portal>

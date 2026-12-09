@@ -3,6 +3,7 @@ import { Check, Plus, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { getColorStyle } from '@/lib/colors';
 import { cn } from '@/lib/cn';
+import { useI18n } from '@/lib/i18n';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import type {
   ObjectTypeId,
@@ -24,6 +25,7 @@ export function SelectCell({
   readOnly,
   onChange,
 }: SelectCellProps) {
+  const { t } = useI18n();
   const isMulti = property.type === 'multi_select';
   const addSelectOption = useSchemaStore((s) => s.addSelectOption);
 
@@ -102,7 +104,7 @@ export function SelectCell({
     if (selectedIds.length === 0) {
       return (
         <span className="text-xs text-[#A8A296]">
-          {readOnly ? '—' : mode === 'field' ? 'Select...' : '—'}
+          {readOnly ? '—' : mode === 'field' ? t('cells.selectPrompt') : '—'}
         </span>
       );
     }
@@ -143,7 +145,7 @@ export function SelectCell({
                     }
                   }}
                   className="ml-0.5 rounded-full p-0.5 hover:bg-black/10"
-                  aria-label={`Remove ${opt.label}`}
+                  aria-label={t('cells.removeLabel', { label: opt.label })}
                 >
                   <X size={10} />
                 </span>
@@ -198,7 +200,7 @@ export function SelectCell({
                 void handleCreateOption();
               }
             }}
-            placeholder="Search or create option..."
+            placeholder={t('cells.searchOrCreateOption')}
             className="mb-1.5 w-full rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-2.5 py-1.5 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:bg-white focus:outline-none"
           />
 
@@ -240,13 +242,13 @@ export function SelectCell({
                 className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-[#1C1B18] hover:bg-amber-50"
               >
                 <Plus size={13} className="text-amber-600" />
-                <span>Create &ldquo;{query.trim()}&rdquo;</span>
+                <span>{t('cells.createLabel', { label: query.trim() })}</span>
               </button>
             )}
 
             {filteredOptions.length === 0 && !query.trim() && (
               <div className="px-2 py-3 text-center text-xs text-[#8C877C]">
-                Type a label and press Enter to add an option.
+                {t('cells.emptyOptionsHint')}
               </div>
             )}
           </div>
@@ -260,7 +262,7 @@ export function SelectCell({
               }}
               className="mt-1.5 w-full rounded-lg border-t border-[#EFECE6] px-2 py-1 text-left text-xs text-[#6E6A61] hover:bg-[#F9F8F6] hover:text-red-600"
             >
-              Clear selection
+              {t('cells.clearSelection')}
             </button>
           )}
         </Popover.Content>

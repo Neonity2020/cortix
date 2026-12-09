@@ -1,0 +1,693 @@
+import * as Dialog from '@radix-ui/react-dialog';
+import {
+  Database,
+  Download,
+  Globe,
+  Hexagon,
+  Info,
+  Layers,
+  Plus,
+  RotateCcw,
+  Settings,
+  Sliders,
+  X,
+  Zap,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  SIDEBAR_DEFAULT_WIDTH,
+  SIDEBAR_MAX_WIDTH,
+  SIDEBAR_MIN_WIDTH,
+} from '@/components/layout/Sidebar';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { cn } from '@/lib/cn';
+import { useI18n } from '@/lib/i18n';
+import { ObjectIcon } from '@/lib/icons';
+import { useSchemaStore } from '@/stores/useSchemaStore';
+import { useSettingsStore, type SettingsTab } from '@/stores/useSettingsStore';
+import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
+import { exportWorkspaceSnapshot, seedMockObjects } from '@cortix/db';
+
+const TABS: {
+  id: SettingsTab;
+  labelKey:
+    | 'settings.tabs.general'
+    | 'settings.tabs.types'
+    | 'settings.tabs.data'
+    | 'settings.tabs.about';
+  icon: typeof Settings;
+}[] = [
+  { id: 'general', labelKey: 'settings.tabs.general', icon: Sliders },
+  { id: 'types', labelKey: 'settings.tabs.types', icon: Layers },
+  { id: 'data', labelKey: 'settings.tabs.data', icon: Database },
+  { id: 'about', labelKey: 'settings.tabs.about', icon: Info },
+];
+
+interface SettingsModalProps {
+  sidebarWidth: number;
+  onSidebarWidthChange: (width: number) => void;
+  onSidebarWidthCommit: (width: number) => void;
+}
+
+export function SettingsModal({
+  sidebarWidth,
+  onSidebarWidthChange,
+  onSidebarWidthCommit,
+}: SettingsModalProps) {
+  const { locale, setLocale, t } = useI18n();
+
+  const settingsOpen = useSettingsStore((s) => s.settingsOpen);
+  const activeTab = useSettingsStore((s) => s.activeTab);
+  const spaceName = useSettingsStore((s) => s.spaceName);
+  const spaceSubtitle = useSettingsStore((s) => s.spaceSubtitle);
+  const showQueryStats = useSettingsStore((s) => s.showQueryStats);
+  const closeSettings = useSettingsStore((s) => s.closeSettings);
+  const setActiveTab = useSettingsStore((s) => s.setActiveTab);
+  const setSpaceName = useSettingsStore((s) => s.setSpaceName);
+  const setSpaceSubtitle = useSettingsStore((s) => s.setSpaceSubtitle);
+  const setShowQueryStats = useSettingsStore((s) => s.setShowQueryStats);
+  const resetSettings = useSettingsStore((s) => s.resetSettings);
+
+  const typesById = useSchemaStore((s) => s.typesById);
+  const orderedTypeIds = useSchemaStore((s) => s.orderedTypeIds);
+  const countsByTypeId = useSchemaStore((s) => s.countsByTypeId);
+  const backendName = useSchemaStore((s) => s.backendName);
+  const summariesById = useSchemaStore((s) => s.summariesById);
+  const refreshCounts = useSchemaStore((s) => s.refreshCounts);
+  const refreshSummaries = useSchemaStore((s) => s.refreshSummaries);
+  const resetAllData = useSchemaStore((s) => s.resetAllData);
+
+  const route = useWorkspaceStore((s) => s.route);
+  const openSchemaModal = useWorkspaceStore((s) => s.openSchemaModal);
+  const navigateToType = useWorkspaceStore((s) => s.navigateToType);
+  const bumpDataVersion = useWorkspaceStore((s) => s.bumpDataVersion);
+  const lastQueryStats = useWorkspaceStore((s) => s.lastQueryStats);
+
+  const currentTypeId =
+    route.kind === 'collection' && typesById[route.typeId]
+      ? route.typeId
+      : orderedTypeIds[0] ?? '';
+
+  const [seedTypeId, setSeedTypeId] = useState(currentTypeId);
+  const [seeding, setSeeding] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportCounts, setExportCounts] = useState<{
+    types: number;
+    objects: number;
+  } | null>(null);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+
+  useEffect(() => {
+    if (settingsOpen && currentTypeId) {
+      setSeedTypeId((prev) => (prev && typesById[prev] ? prev : currentTypeId));
+      setExportCounts(null);
+    }
+  }, [settingsOpen, currentTypeId, typesById]);
+
+  const totalObjects = Object.values(countsByTypeId).reduce((acc, n) => acc + n, 0);
+
+  const handleExportJson = async () => {
+    if (exporting) return;
+    setExporting(true);
+    setExportCounts(null);
+    try {
+      const snapshot = await exportWorkspaceSnapshot();
+      const json = JSON.stringify(snapshot, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cortix-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setExportCounts({
+        types: snapshot.objectTypes.length,
+        objects: snapshot.objects.length,
+      });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleSeed1000 = async () => {
+    const schema = seedTypeId ? typesById[seedTypeId] : undefined;
+    if (!schema || seeding) return;
+    setSeeding(true);
+    try {
+      const existingByType: Record<string, string[]> = {};
+      for (const summary of Object.values(summariesById)) {
+        if (!existingByType[summary.typeId]) existingByType[summary.typeId] = [];
+        existingByType[summary.typeId].push(summary.id);
+      }
+      await seedMockObjects(schema, 1000, existingByType);
+      await Promise.all([refreshCounts(), refreshSummaries()]);
+      bumpDataVersion();
+    } finally {
+      setSeeding(false);
+    }
+  };
+
+  return (
+    <Dialog.Root
+      open={settingsOpen}
+      onOpenChange={(open) => {
+        if (!open) closeSettings();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[1px]" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex h-[80dvh] max-h-[640px] w-[94vw] max-w-3xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-[#E7E5E0] bg-white shadow-2xl focus:outline-none max-md:inset-0 max-md:h-auto max-md:max-h-none max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:border-0">
+          {/* Header */}
+          <div className="flex shrink-0 items-center justify-between border-b border-[#E7E5E0] px-4 py-3.5 md:px-6">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F2EFE9] text-[#1C1B18]">
+                <Settings size={16} />
+              </div>
+              <div>
+                <Dialog.Title className="text-base font-semibold text-[#1C1B18]">
+                  {t('settings.title')}
+                </Dialog.Title>
+                <Dialog.Description className="text-xs text-[#6E6A61]">
+                  {t('settings.description')}
+                </Dialog.Description>
+              </div>
+            </div>
+
+            <Dialog.Close asChild>
+              <button
+                type="button"
+                aria-label={t('settings.closeAria')}
+                className="rounded-lg p-1.5 text-[#6E6A61] hover:bg-[#F2EFE9] hover:text-[#1C1B18]"
+              >
+                <X size={18} />
+              </button>
+            </Dialog.Close>
+          </div>
+
+          {/* Body: Left Rail (desktop) / Top Tab Strip (mobile) + Panel */}
+          <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+            <nav
+              role="tablist"
+              aria-label={t('settings.sectionsAria')}
+              className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#E7E5E0] bg-[#FAF9F7] p-2 md:w-52 md:flex-col md:border-r md:border-b-0 md:p-3"
+            >
+              {TABS.map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={cn(
+                      'flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition md:w-full',
+                      active
+                        ? 'bg-white text-[#1C1B18] shadow-xs ring-1 ring-[#E7E5E0]'
+                        : 'text-[#6E6A61] hover:bg-[#EFECE6]/70 hover:text-[#1C1B18]',
+                    )}
+                  >
+                    <Icon size={14} className="shrink-0" />
+                    <span>{t(tab.labelKey)}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+              {activeTab === 'general' && (
+                <div className="space-y-5">
+                  {/* Language Switcher */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E5E0] bg-white p-4">
+                    <div className="flex items-start gap-2.5">
+                      <Globe size={16} className="mt-0.5 shrink-0 text-[#6E6A61]" />
+                      <div>
+                        <div className="text-xs font-semibold text-[#1C1B18]">
+                          {t('settings.general.languageTitle')}
+                        </div>
+                        <div className="text-[11px] text-[#6E6A61]">
+                          {t('settings.general.languageDesc')}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      role="radiogroup"
+                      aria-label={t('settings.general.languageTitle')}
+                      className="inline-flex rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] p-0.5"
+                    >
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={locale === 'en'}
+                        onClick={() => setLocale('en')}
+                        className={cn(
+                          'rounded-md px-3 py-1 text-xs font-medium transition',
+                          locale === 'en'
+                            ? 'bg-white text-[#1C1B18] shadow-2xs'
+                            : 'text-[#6E6A61] hover:text-[#1C1B18]',
+                        )}
+                      >
+                        {t('settings.general.english')}
+                      </button>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={locale === 'zh'}
+                        onClick={() => setLocale('zh')}
+                        className={cn(
+                          'rounded-md px-3 py-1 text-xs font-medium transition',
+                          locale === 'zh'
+                            ? 'bg-white text-[#1C1B18] shadow-2xs'
+                            : 'text-[#6E6A61] hover:text-[#1C1B18]',
+                        )}
+                      >
+                        {t('settings.general.chinese')}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="text-sm font-semibold text-[#1C1B18]">
+                      {t('settings.general.identityTitle')}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-[#6E6A61]">
+                      {t('settings.general.identityDesc')}
+                    </p>
+                  </div>
+
+                  <div className="space-y-3 rounded-xl border border-[#E7E5E0] bg-[#FAF9F7]/60 p-4">
+                    <div>
+                      <label
+                        htmlFor="settings-space-name"
+                        className="mb-1 block text-xs font-medium text-[#6E6A61]"
+                      >
+                        {t('settings.general.spaceName')}
+                      </label>
+                      <input
+                        id="settings-space-name"
+                        type="text"
+                        value={spaceName}
+                        onChange={(e) => setSpaceName(e.target.value)}
+                        onBlur={() => {
+                          if (!spaceName.trim()) setSpaceName('Cortix');
+                        }}
+                        placeholder="Cortix"
+                        className="w-full rounded-lg border border-[#E7E5E0] bg-white px-3 py-1.5 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="settings-space-subtitle"
+                        className="mb-1 block text-xs font-medium text-[#6E6A61]"
+                      >
+                        {t('settings.general.spaceSubtitle')}
+                      </label>
+                      <input
+                        id="settings-space-subtitle"
+                        type="text"
+                        value={spaceSubtitle}
+                        onChange={(e) => setSpaceSubtitle(e.target.value)}
+                        placeholder={t('sidebar.defaultSpaceSubtitle')}
+                        className="w-full rounded-lg border border-[#E7E5E0] bg-white px-3 py-1.5 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 rounded-xl border border-[#E7E5E0] bg-white p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-[#1C1B18]">
+                          {t('settings.general.sidebarWidthTitle')}
+                        </div>
+                        <div className="text-[11px] text-[#6E6A61]">
+                          {t('settings.general.sidebarWidthDesc', {
+                            min: SIDEBAR_MIN_WIDTH,
+                            max: SIDEBAR_MAX_WIDTH,
+                          })}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSidebarWidthChange(SIDEBAR_DEFAULT_WIDTH);
+                          onSidebarWidthCommit(SIDEBAR_DEFAULT_WIDTH);
+                        }}
+                        className="rounded-md border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-1 text-[11px] font-medium text-[#1C1B18] hover:bg-[#EFECE6]"
+                      >
+                        {t('settings.general.resetWidth', {
+                          width: SIDEBAR_DEFAULT_WIDTH,
+                        })}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="range"
+                        aria-label={t('settings.general.sidebarWidthTitle')}
+                        min={SIDEBAR_MIN_WIDTH}
+                        max={SIDEBAR_MAX_WIDTH}
+                        value={sidebarWidth}
+                        onChange={(e) => {
+                          const next = Number(e.target.value);
+                          onSidebarWidthChange(next);
+                          onSidebarWidthCommit(next);
+                        }}
+                        className="flex-1 accent-[#1C1B18]"
+                      />
+                      <span className="w-12 text-right font-mono text-xs tabular-nums text-[#4A4740]">
+                        {sidebarWidth}px
+                      </span>
+                    </div>
+
+                    <label className="flex cursor-pointer items-center justify-between border-t border-[#F2EFE9] pt-3">
+                      <div>
+                        <div className="text-xs font-semibold text-[#1C1B18]">
+                          {t('settings.general.showLatencyTitle')}
+                        </div>
+                        <div className="text-[11px] text-[#6E6A61]">
+                          {t('settings.general.showLatencyDesc')}
+                        </div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={showQueryStats}
+                        onChange={(e) => setShowQueryStats(e.target.checked)}
+                        className="h-4 w-4 rounded border-[#D5D1C8] accent-[#1C1B18]"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetSettings();
+                        onSidebarWidthChange(SIDEBAR_DEFAULT_WIDTH);
+                        onSidebarWidthCommit(SIDEBAR_DEFAULT_WIDTH);
+                      }}
+                      className="text-xs font-medium text-[#6E6A61] hover:text-[#1C1B18]"
+                    >
+                      {t('settings.general.restoreDefaults')}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'types' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-[#1C1B18]">
+                        {t('settings.types.heading', { count: orderedTypeIds.length })}
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[#6E6A61]">
+                        {t('settings.types.subheading')}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeSettings();
+                        openSchemaModal();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#1C1B18] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#33312C]"
+                    >
+                      <Plus size={13} />
+                      <span>{t('settings.types.newType')}</span>
+                    </button>
+                  </div>
+
+                  <div className="divide-y divide-[#EFECE6] rounded-xl border border-[#E7E5E0]">
+                    {orderedTypeIds.map((id) => {
+                      const typeSchema = typesById[id];
+                      if (!typeSchema) return null;
+                      const objCount = countsByTypeId[id] ?? 0;
+                      return (
+                        <div
+                          key={id}
+                          className="flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-[#FAF9F7]"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <div
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E7E5E0]"
+                              style={{ backgroundColor: `${typeSchema.color}14` }}
+                            >
+                              <ObjectIcon
+                                icon={typeSchema.icon}
+                                color={typeSchema.color}
+                                size={16}
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="truncate text-sm font-medium text-[#1C1B18]">
+                                  {typeSchema.pluralName}
+                                </span>
+                                {typeSchema.isSystem && (
+                                  <span className="rounded bg-[#F2EFE9] px-1.5 py-0.5 text-[10px] text-[#6E6A61]">
+                                    {t('common.system')}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] text-[#8C877C]">
+                                {t('settings.types.meta', {
+                                  props: typeSchema.properties.length,
+                                  objs: objCount,
+                                })}
+                              </div>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              closeSettings();
+                              openSchemaModal(id);
+                            }}
+                            className="shrink-0 rounded-lg border border-[#E7E5E0] bg-white px-2.5 py-1 text-xs font-medium text-[#1C1B18] hover:bg-[#F2EFE9]"
+                          >
+                            {t('common.configure')}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'data' && (
+                <div className="space-y-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-[#1C1B18]">
+                      {t('settings.data.heading')}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-[#6E6A61]">
+                      {t('settings.data.subheading')}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-3">
+                      <div className="text-[11px] text-[#8C877C]">
+                        {t('settings.data.storageVfs')}
+                      </div>
+                      <div className="mt-1 text-sm font-semibold text-[#1C1B18]">
+                        SQLite · {backendName}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-3">
+                      <div className="text-[11px] text-[#8C877C]">
+                        {t('settings.data.totalObjects')}
+                      </div>
+                      <div className="mt-1 text-sm font-semibold tabular-nums text-[#1C1B18]">
+                        {totalObjects}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-3">
+                      <div className="text-[11px] text-[#8C877C]">
+                        {t('settings.data.lastQuery')}
+                      </div>
+                      <div className="mt-1 text-sm font-semibold tabular-nums text-[#1C1B18]">
+                        {lastQueryStats.durationMs.toFixed(1)} ms
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 rounded-xl border border-[#E7E5E0] bg-white p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-[#1C1B18]">
+                          {t('settings.data.exportTitle')}
+                        </div>
+                        <div className="text-[11px] text-[#6E6A61]">
+                          {t('settings.data.exportDesc')}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={exporting}
+                        onClick={() => void handleExportJson()}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-3 py-1.5 text-xs font-medium text-[#1C1B18] hover:bg-[#EFECE6] disabled:opacity-50"
+                      >
+                        <Download size={13} />
+                        <span>
+                          {exporting
+                            ? t('settings.data.exporting')
+                            : t('settings.data.exportJson')}
+                        </span>
+                      </button>
+                    </div>
+                    {exportCounts && (
+                      <div className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-medium text-emerald-700">
+                        {t('settings.data.exportedBanner', {
+                          types: exportCounts.types,
+                          objects: exportCounts.objects,
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2.5 rounded-xl border border-[#E7E5E0] bg-white p-4">
+                    <div>
+                      <div className="text-xs font-semibold text-[#1C1B18]">
+                        {t('settings.data.seedTitle')}
+                      </div>
+                      <div className="text-[11px] text-[#6E6A61]">
+                        {t('settings.data.seedDesc')}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={seedTypeId}
+                        onChange={(e) => setSeedTypeId(e.target.value)}
+                        aria-label={t('settings.data.seedAria')}
+                        className="h-8 min-w-[140px] flex-1 rounded-lg border border-[#E7E5E0] bg-white px-2.5 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+                      >
+                        {orderedTypeIds.map((id) => {
+                          const typeSchema = typesById[id];
+                          if (!typeSchema) return null;
+                          return (
+                            <option key={id} value={id}>
+                              {typeSchema.pluralName}
+                            </option>
+                          );
+                        })}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={seeding || !seedTypeId}
+                        onClick={() => void handleSeed1000()}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-3 text-xs font-medium text-[#1C1B18] hover:bg-[#EFECE6] disabled:opacity-50"
+                      >
+                        <Zap size={13} className="text-amber-600" />
+                        <span>
+                          {seeding
+                            ? t('settings.data.seedingBtn')
+                            : t('settings.data.seedBtn')}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50/40 p-4">
+                    <div>
+                      <div className="text-xs font-semibold text-red-800">
+                        {t('settings.data.dangerTitle')}
+                      </div>
+                      <div className="text-[11px] text-red-700/80">
+                        {t('settings.data.dangerDesc')}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmResetOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                    >
+                      <RotateCcw size={13} />
+                      <span>{t('settings.data.resetBtn')}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'about' && (
+                <div className="space-y-4">
+                  <div className="flex items-center gap-3 rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-4">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1C1B18] text-white shadow-xs">
+                      <Hexagon size={20} className="text-amber-400" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold text-[#1C1B18]">
+                        {t('settings.about.version')}
+                      </div>
+                      <div className="text-xs text-[#6E6A61]">
+                        {t('settings.about.tagline')}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-[#E7E5E0] bg-white p-4">
+                    <div className="mb-2.5 text-xs font-semibold text-[#1C1B18]">
+                      {t('settings.about.shortcutsTitle')}
+                    </div>
+                    <div className="divide-y divide-[#F2EFE9] text-xs">
+                      <div className="flex items-center justify-between py-2">
+                        <span className="text-[#4A4740]">
+                          {t('settings.about.shortcutSettings')}
+                        </span>
+                        <kbd className="rounded border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-0.5 font-mono text-[11px] text-[#1C1B18]">
+                          ⌘ , / Ctrl+,
+                        </kbd>
+                      </div>
+                      <div className="flex items-center justify-between py-2">
+                        <span className="text-[#4A4740]">
+                          {t('settings.about.shortcutInlineEdit')}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <kbd className="rounded border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-0.5 font-mono text-[11px] text-[#1C1B18]">
+                            Enter
+                          </kbd>
+                          <kbd className="rounded border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-0.5 font-mono text-[11px] text-[#1C1B18]">
+                            Esc
+                          </kbd>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between py-2">
+                        <span className="text-[#4A4740]">
+                          {t('settings.about.shortcutResetWidth')}
+                        </span>
+                        <span className="text-[11px] text-[#6E6A61]">
+                          {t('settings.about.shortcutResetWidthHint')}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+
+      <ConfirmDialog
+        open={confirmResetOpen}
+        onOpenChange={setConfirmResetOpen}
+        title={t('sidebar.resetConfirmTitle')}
+        description={t('sidebar.resetConfirmDesc')}
+        confirmLabel={t('sidebar.resetConfirmAction')}
+        destructive
+        onConfirm={async () => {
+          await resetAllData();
+          navigateToType('type_book');
+          bumpDataVersion();
+          closeSettings();
+        }}
+      />
+    </Dialog.Root>
+  );
+}

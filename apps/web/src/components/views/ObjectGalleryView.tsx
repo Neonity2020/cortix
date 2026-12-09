@@ -2,6 +2,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PropertyRenderer } from '@/components/properties/registry';
+import { useI18n } from '@/lib/i18n';
 import { ObjectIcon } from '@/lib/icons';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import type { ObjectTypeSchema, SpaceObject } from '@cortix/core';
@@ -24,6 +25,7 @@ export function ObjectGalleryView({
   objects,
   onCreateObject,
 }: ObjectGalleryViewProps) {
+  const { t } = useI18n();
   const openPeek = useWorkspaceStore((s) => s.openPeek);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [cols, setCols] = useState(3);
@@ -71,7 +73,7 @@ export function ObjectGalleryView({
           <ObjectIcon icon={schema.icon} color={schema.color} size={22} />
         </div>
         <div className="text-sm font-medium text-[#1C1B18]">
-          No matching {schema.pluralName.toLowerCase()}
+          {t('gallery.noMatching', { name: schema.pluralName.toLowerCase() })}
         </div>
         <button
           type="button"
@@ -79,7 +81,7 @@ export function ObjectGalleryView({
           className="inline-flex items-center gap-1.5 rounded-lg bg-[#1C1B18] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#33312C]"
         >
           <Plus size={14} />
-          <span>New {schema.name}</span>
+          <span>{t('toolbar.newObject', { name: schema.name })}</span>
         </button>
       </div>
     );
@@ -142,7 +144,7 @@ export function ObjectGalleryView({
                         />
                       </div>
                       <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[#1C1B18] group-hover:text-amber-800">
-                        {obj.title || 'Untitled'}
+                        {obj.title || t('common.untitled')}
                       </h3>
                     </div>
 
@@ -181,7 +183,7 @@ export function ObjectGalleryView({
                       </div>
                     ) : (
                       <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-[#6E6A61]">
-                        {obj.plainBody || 'No notes yet.'}
+                        {obj.plainBody || t('gallery.noNotesYet')}
                       </p>
                     )}
                   </div>

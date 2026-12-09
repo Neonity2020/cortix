@@ -1,4 +1,5 @@
 import { ChevronRight } from 'lucide-react';
+import { useI18n } from '@/lib/i18n';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import type { ObjectId } from '@cortix/core';
@@ -9,6 +10,7 @@ interface ObjectDetailPageProps {
 }
 
 export function ObjectDetailPage({ objectId }: ObjectDetailPageProps) {
+  const { t } = useI18n();
   const summariesById = useSchemaStore((s) => s.summariesById);
   const typesById = useSchemaStore((s) => s.typesById);
   const orderedTypeIds = useSchemaStore((s) => s.orderedTypeIds);
@@ -43,7 +45,7 @@ export function ObjectDetailPage({ objectId }: ObjectDetailPageProps) {
         )}
         <ChevronRight size={13} />
         <span className="truncate font-semibold text-[#1C1B18]">
-          {summary?.title || 'Object'}
+          {summary?.title || t('detail.objectFallback')}
         </span>
       </div>
 

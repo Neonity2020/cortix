@@ -22,6 +22,7 @@ import {
 } from '@/components/schema/PropertyConfigPopover';
 import { ObjectIcon } from '@/lib/icons';
 import { cn } from '@/lib/cn';
+import { useI18n } from '@/lib/i18n';
 import { debounce } from '@cortix/core';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
@@ -59,6 +60,7 @@ function TitleCellEditor({
   onSaveTitle: (title: string) => Promise<void>;
   onOpen: () => void;
 }) {
+  const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(obj.title);
   const committedRef = useRef(false);
@@ -110,9 +112,9 @@ function TitleCellEditor({
               setEditing(true);
             }}
             className="min-w-0 flex-1 truncate text-left text-[13px] font-medium text-[#1C1B18] hover:underline"
-            title={obj.title || 'Untitled'}
+            title={obj.title || t('common.untitled')}
           >
-            {obj.title || <span className="text-[#A8A296]">Untitled</span>}
+            {obj.title || <span className="text-[#A8A296]">{t('common.untitled')}</span>}
           </button>
         )}
       </div>
@@ -124,10 +126,10 @@ function TitleCellEditor({
           onOpen();
         }}
         className="hidden shrink-0 items-center gap-1 rounded border border-[#E7E5E0] bg-white px-1.5 py-0.5 text-[11px] font-medium text-[#4A4740] shadow-2xs transition hover:border-[#C9C3B8] hover:text-[#1C1B18] max-md:inline-flex md:group-hover/title:inline-flex"
-        title="Open object details"
+        title={t('table.openObjectDetails')}
       >
         <Maximize2 size={10} />
-        <span>Open</span>
+        <span>{t('common.open')}</span>
       </button>
     </div>
   );
@@ -147,6 +149,7 @@ export function ObjectTableView({
   const deleteProperty = useSchemaStore((s) => s.deleteProperty);
   const openPeek = useWorkspaceStore((s) => s.openPeek);
   const bumpDataVersion = useWorkspaceStore((s) => s.bumpDataVersion);
+  const { t } = useI18n();
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [dragColId, setDragColId] = useState<string | null>(null);
@@ -302,7 +305,7 @@ export function ObjectTableView({
               onClick={() => toggleSort('title')}
               className="flex items-center gap-1 text-xs font-semibold text-[#6E6A61] hover:text-[#1C1B18]"
             >
-              <span>Title</span>
+              <span>{t('common.title')}</span>
               {sortRule?.direction === 'asc' && <ArrowUp size={12} />}
               {sortRule?.direction === 'desc' && <ArrowDown size={12} />}
             </button>
@@ -385,7 +388,7 @@ export function ObjectTableView({
                     type="button"
                     onClick={(e) => e.stopPropagation()}
                     className="rounded p-1 text-[#8C877C] hover:bg-[#E7E5E0] hover:text-[#1C1B18]"
-                    title="Edit property"
+                    title={t('table.editProperty')}
                   >
                     <Pencil size={11} />
                   </button>
@@ -398,7 +401,7 @@ export function ObjectTableView({
                   hideColumn(prop.id);
                 }}
                 className="rounded p-1 text-[#8C877C] hover:bg-[#E7E5E0] hover:text-[#1C1B18]"
-                title="Hide column"
+                title={t('table.hideColumn')}
               >
                 <EyeOff size={11} />
               </button>
@@ -429,6 +432,7 @@ export function ObjectTableView({
     dragOverColId,
     onUpdateTitle,
     onUpdateProperty,
+    t,
   ]);
 
   const table = useReactTable({
@@ -509,7 +513,7 @@ export function ObjectTableView({
                       <button
                         type="button"
                         className="flex h-9 w-11 items-center justify-center text-[#8C877C] transition hover:bg-[#EFECE6] hover:text-[#1C1B18]"
-                        title="Add new property column"
+                        title={t('table.addPropertyColumn')}
                       >
                         <Plus size={15} />
                       </button>
@@ -569,7 +573,7 @@ export function ObjectTableView({
                   colSpan={columns.length + 1}
                   className="py-12 text-center text-sm text-[#8C877C]"
                 >
-                  No matching {schema.pluralName.toLowerCase()}.
+                  {t('table.noMatching', { name: schema.pluralName.toLowerCase() })}
                 </td>
               </tr>
             )}
@@ -583,7 +587,7 @@ export function ObjectTableView({
           className="flex h-10 w-full items-center gap-2 border-b border-[#F2EFE9] px-3 text-xs font-medium text-[#6E6A61] transition hover:bg-[#FAF9F7] hover:text-[#1C1B18]"
         >
           <Plus size={14} />
-          <span>New {schema.name}</span>
+          <span>{t('toolbar.newObject', { name: schema.name })}</span>
         </button>
       </div>
     </div>

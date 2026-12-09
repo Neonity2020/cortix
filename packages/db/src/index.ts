@@ -16,10 +16,12 @@ export type { BuildObjectQueryParams, BuiltSqlQuery } from './queryBuilder';
 
 export {
   DEFAULT_SPACE_ID,
+  exportWorkspaceSnapshot,
   resetWorkspaceData,
   runMigrationsAndSeed,
   seedMockObjects,
 } from './migrations';
+export type { WorkspaceBackupSnapshot } from './migrations';
 
 export { objectRepo } from './repositories/objectRepo';
 export type { QueryObjectsParams } from './repositories/objectRepo';

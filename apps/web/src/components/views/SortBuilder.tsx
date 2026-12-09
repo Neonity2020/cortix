@@ -2,6 +2,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { ArrowDown, ArrowUp, ArrowUpDown, Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/cn';
+import { useI18n } from '@/lib/i18n';
 import type { ObjectTypeSchema } from '@cortix/core';
 import type { SortRule } from '@cortix/core';
 
@@ -12,6 +13,7 @@ interface SortBuilderProps {
 }
 
 export function SortBuilder({ schema, sorts, onChange }: SortBuilderProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
 
   const addSort = () => {
@@ -42,7 +44,7 @@ export function SortBuilder({ schema, sorts, onChange }: SortBuilderProps) {
           )}
         >
           <ArrowUpDown size={13} />
-          <span>Sort</span>
+          <span>{t('sort.label')}</span>
           {sorts.length > 0 && (
             <span className="rounded-full bg-sky-200/80 px-1.5 text-[10px] font-semibold">
               {sorts.length}
@@ -58,7 +60,7 @@ export function SortBuilder({ schema, sorts, onChange }: SortBuilderProps) {
           className="z-50 w-96 max-w-[94vw] rounded-xl border border-[#E7E5E0] bg-white p-3.5 shadow-xl"
         >
           <div className="mb-2.5 flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#1C1B18]">Sort Rules</span>
+            <span className="text-xs font-semibold text-[#1C1B18]">{t('sort.heading')}</span>
             {sorts.length > 0 && (
               <button
                 type="button"
@@ -66,7 +68,7 @@ export function SortBuilder({ schema, sorts, onChange }: SortBuilderProps) {
                 className="inline-flex items-center gap-1 text-[11px] text-[#6E6A61] hover:text-red-600"
               >
                 <X size={12} />
-                Clear all
+                {t('common.clearAll')}
               </button>
             )}
           </div>
@@ -74,7 +76,7 @@ export function SortBuilder({ schema, sorts, onChange }: SortBuilderProps) {
           <div className="space-y-2">
             {sorts.length === 0 ? (
               <div className="rounded-lg border border-dashed border-[#E7E5E0] py-4 text-center text-xs text-[#8C877C]">
-                Default order (newest created first).
+                {t('sort.empty')}
               </div>
             ) : (
               sorts.map((sort, idx) => (
@@ -88,14 +90,14 @@ export function SortBuilder({ schema, sorts, onChange }: SortBuilderProps) {
                     onChange={(e) => updateSort(idx, { propertyId: e.target.value })}
                     className="h-7 min-w-0 flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
                   >
-                    <option value="title">Title</option>
+                    <option value="title">{t('common.title')}</option>
                     {schema.properties.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
                       </option>
                     ))}
-                    <option value="createdAt">Created At</option>
-                    <option value="updatedAt">Updated At</option>
+                    <option value="createdAt">{t('common.createdAt')}</option>
+                    <option value="updatedAt">{t('common.updatedAt')}</option>
                   </select>
 
                   <button
@@ -110,12 +112,12 @@ export function SortBuilder({ schema, sorts, onChange }: SortBuilderProps) {
                     {sort.direction === 'asc' ? (
                       <>
                         <ArrowUp size={12} />
-                        <span>Asc</span>
+                        <span>{t('common.asc')}</span>
                       </>
                     ) : (
                       <>
                         <ArrowDown size={12} />
-                        <span>Desc</span>
+                        <span>{t('common.desc')}</span>
                       </>
                     )}
                   </button>
@@ -124,7 +126,7 @@ export function SortBuilder({ schema, sorts, onChange }: SortBuilderProps) {
                     type="button"
                     onClick={() => removeSort(idx)}
                     className="rounded p-1 text-[#8C877C] hover:bg-red-50 hover:text-red-600"
-                    aria-label="Remove sort"
+                    aria-label={t('sort.removeSort')}
                   >
                     <Trash2 size={13} />
                   </button>
@@ -139,7 +141,7 @@ export function SortBuilder({ schema, sorts, onChange }: SortBuilderProps) {
             className="mt-3 inline-flex items-center gap-1 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-2.5 py-1.5 text-xs font-medium text-[#1C1B18] hover:bg-[#EFECE6]"
           >
             <Plus size={13} />
-            <span>Add Sort</span>
+            <span>{t('sort.addSort')}</span>
           </button>
         </Popover.Content>
       </Popover.Portal>

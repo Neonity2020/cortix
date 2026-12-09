@@ -2,6 +2,7 @@ import { ArrowUpRight, Link2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { objectRepo } from '@cortix/db';
 import { ObjectIcon } from '@/lib/icons';
+import { useI18n } from '@/lib/i18n';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import type { BacklinkReference, ObjectId, ObjectTypeId } from '@cortix/core';
@@ -15,6 +16,7 @@ export function ReferencedBySection({
   objectId,
   onOpenObject,
 }: ReferencedBySectionProps) {
+  const { t } = useI18n();
   const typesById = useSchemaStore((s) => s.typesById);
   const dataVersion = useWorkspaceStore((s) => s.dataVersion);
 
@@ -54,16 +56,14 @@ export function ReferencedBySection({
       <div className="mb-2.5 flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#6E6A61] uppercase">
           <Link2 size={13} />
-          <span>Referenced By ({refs.length})</span>
+          <span>{t('backlinks.heading', { count: refs.length })}</span>
         </div>
       </div>
 
       {loading ? (
-        <div className="text-xs text-[#8C877C]">Loading incoming references...</div>
+        <div className="text-xs text-[#8C877C]">{t('backlinks.loading')}</div>
       ) : grouped.length === 0 ? (
-        <div className="text-xs text-[#8C877C]">
-          No other objects link to this item yet.
-        </div>
+        <div className="text-xs text-[#8C877C]">{t('backlinks.empty')}</div>
       ) : (
         <div className="space-y-3">
           {grouped.map(([sourceTypeId, items]) => {
@@ -96,10 +96,10 @@ export function ReferencedBySection({
                         />
                         <div className="min-w-0">
                           <div className="truncate text-xs font-medium text-[#1C1B18]">
-                            {ref.sourceObject.title || 'Untitled'}
+                            {ref.sourceObject.title || t('common.untitled')}
                           </div>
                           <div className="truncate text-[10px] text-[#8C877C]">
-                            via {ref.propertyName}
+                            {t('backlinks.via', { name: ref.propertyName })}
                           </div>
                         </div>
                       </div>

@@ -1,6 +1,7 @@
 import { ExternalLink, Globe, Pencil } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
+import { useI18n } from '@/lib/i18n';
 import {
   formatUrlDisplay,
   normalizeUrl,
@@ -16,6 +17,7 @@ export function UrlCell({
   readOnly,
   onChange,
 }: PropertyEditorProps<PropertySchema<'url'>>) {
+  const { t } = useI18n();
   const rawValue = typeof value === 'string' ? value : '';
   const safeHref = rawValue ? normalizeUrl(rawValue) : null;
   const [editing, setEditing] = useState(false);
@@ -112,7 +114,7 @@ export function UrlCell({
           inputMode="url"
           autoFocus
           value={draft}
-          placeholder={placeholder || 'https://example.com'}
+          placeholder={placeholder || t('propertyConfig.urlPlaceholderHint')}
           onChange={(e) => {
             setDraft(e.target.value);
             if (invalid) setInvalid(false);
@@ -143,7 +145,7 @@ export function UrlCell({
         />
         {invalid && (
           <span className="mt-0.5 text-[10px] font-medium text-red-600">
-            Invalid URL (use http:// or https://)
+            {t('cells.invalidUrl')}
           </span>
         )}
       </div>
@@ -196,8 +198,8 @@ export function UrlCell({
           startEditing();
         }}
         className="hidden shrink-0 rounded p-1 text-[#8C877C] hover:bg-[#E7E5E0] hover:text-[#1C1B18] max-md:inline-flex md:group-hover/url:inline-flex"
-        title="Edit URL"
-        aria-label="Edit URL"
+        title={t('cells.editUrl')}
+        aria-label={t('cells.editUrl')}
       >
         <Pencil size={11} />
       </button>

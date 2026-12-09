@@ -1,6 +1,7 @@
 import * as Checkbox from '@radix-ui/react-checkbox';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { useI18n } from '@/lib/i18n';
 import type { PropertySchema } from '@cortix/core';
 import type { PropertyEditorProps } from './TextCell';
 
@@ -10,6 +11,7 @@ export function CheckboxCell({
   readOnly,
   onChange,
 }: PropertyEditorProps<PropertySchema<'checkbox'>>) {
+  const { t } = useI18n();
   const checked = value === true;
 
   if (readOnly) {
@@ -43,7 +45,7 @@ export function CheckboxCell({
             ? 'border-[#1C1B18] bg-[#1C1B18] text-white'
             : 'border-[#C9C3B8] bg-white hover:border-[#8C877C]',
         )}
-        aria-label="Toggle checkbox"
+        aria-label={t('cells.toggleCheckbox')}
       >
         <Checkbox.Indicator>
           <Check size={12} strokeWidth={2.5} />

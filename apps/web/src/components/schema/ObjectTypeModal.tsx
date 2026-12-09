@@ -15,6 +15,7 @@ import { DEFAULT_SPACE_ID } from '@cortix/db';
 import { TYPE_COLOR_SWATCHES } from '@/lib/colors';
 import { EMOJI_PRESETS, ICON_NAMES, ObjectIcon } from '@/lib/icons';
 import { cn } from '@/lib/cn';
+import { useI18n } from '@/lib/i18n';
 import { generateId } from '@cortix/core';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
@@ -26,6 +27,7 @@ import {
 } from './PropertyConfigPopover';
 
 export function ObjectTypeModal() {
+  const { t } = useI18n();
   const schemaModalState = useWorkspaceStore((s) => s.schemaModalState);
   const closeSchemaModal = useWorkspaceStore((s) => s.closeSchemaModal);
   const navigateToType = useWorkspaceStore((s) => s.navigateToType);
@@ -179,10 +181,12 @@ export function ObjectTypeModal() {
               </div>
               <div>
                 <Dialog.Title className="text-base font-semibold text-[#1C1B18]">
-                  {isEditing ? `Configure ${editingType?.name}` : 'New Object Type'}
+                  {isEditing
+                    ? t('schemaModal.configureTitle', { name: editingType?.name ?? '' })
+                    : t('schemaModal.newTitle')}
                 </Dialog.Title>
                 <Dialog.Description className="text-xs text-[#6E6A61]">
-                  Define fields, icon, color, and card summary properties.
+                  {t('schemaModal.subtitle')}
                 </Dialog.Description>
               </div>
             </div>
@@ -190,7 +194,7 @@ export function ObjectTypeModal() {
               <button
                 type="button"
                 className="rounded-lg p-1.5 text-[#6E6A61] hover:bg-[#F2EFE9] hover:text-[#1C1B18]"
-                aria-label="Close"
+                aria-label={t('common.close')}
               >
                 <X size={18} />
               </button>
@@ -203,7 +207,7 @@ export function ObjectTypeModal() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
-                  Singular Name *
+                  {t('schemaModal.singularName')}
                 </label>
                 <input
                   type="text"
@@ -211,13 +215,13 @@ export function ObjectTypeModal() {
                   autoFocus={!isEditing}
                   value={name}
                   onChange={(e) => handleNameChange(e.target.value)}
-                  placeholder="e.g. Author, Book, Project"
+                  placeholder={t('schemaModal.singularPlaceholder')}
                   className="w-full rounded-lg border border-[#E7E5E0] px-3 py-2 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
-                  Plural Name (Sidebar)
+                  {t('schemaModal.pluralName')}
                 </label>
                 <input
                   type="text"
@@ -226,7 +230,7 @@ export function ObjectTypeModal() {
                     setPluralTouched(true);
                     setPluralName(e.target.value);
                   }}
-                  placeholder="e.g. Authors, Books, Projects"
+                  placeholder={t('schemaModal.pluralPlaceholder')}
                   className="w-full rounded-lg border border-[#E7E5E0] px-3 py-2 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
                 />
               </div>
@@ -234,13 +238,13 @@ export function ObjectTypeModal() {
 
             <div>
               <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
-                Description
+                {t('schemaModal.description')}
               </label>
               <input
                 type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Optional description of what this object type represents"
+                placeholder={t('schemaModal.descriptionPlaceholder')}
                 className="w-full rounded-lg border border-[#E7E5E0] px-3 py-2 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
               />
             </div>
@@ -248,7 +252,9 @@ export function ObjectTypeModal() {
             {/* Color & Icon */}
             <div className="space-y-3 rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#6E6A61]">Theme Color</span>
+                <span className="text-xs font-medium text-[#6E6A61]">
+                  {t('schemaModal.themeColor')}
+                </span>
                 <div className="flex items-center gap-1.5">
                   {TYPE_COLOR_SWATCHES.map((swatch) => (
                     <button
@@ -262,7 +268,7 @@ export function ObjectTypeModal() {
                           : 'hover:scale-110',
                       )}
                       style={{ backgroundColor: swatch }}
-                      aria-label={`Select color ${swatch}`}
+                      aria-label={t('schemaModal.selectColorAria', { color: swatch })}
                     />
                   ))}
                 </div>
@@ -271,13 +277,13 @@ export function ObjectTypeModal() {
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
                   <span className="text-xs font-medium text-[#6E6A61]">
-                    Icon (Lucide or Emoji)
+                    {t('schemaModal.iconLabel')}
                   </span>
                   <input
                     type="text"
                     value={icon}
                     onChange={(e) => setIcon(e.target.value)}
-                    placeholder="Emoji or icon name"
+                    placeholder={t('schemaModal.iconPlaceholder')}
                     className="w-28 rounded border border-[#E7E5E0] bg-white px-2 py-0.5 text-center text-xs focus:border-[#1C1B18] focus:outline-none"
                   />
                 </div>
@@ -322,10 +328,10 @@ export function ObjectTypeModal() {
               <div className="mb-2 flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-semibold text-[#1C1B18]">
-                    Properties ({properties.length})
+                    {t('schemaModal.propertiesHeading', { count: properties.length })}
                   </h3>
                   <p className="text-xs text-[#6E6A61]">
-                    Ordered fields rendered in Table columns, Gallery cards, and Detail view.
+                    {t('schemaModal.propertiesSubheading')}
                   </p>
                 </div>
 
@@ -343,7 +349,7 @@ export function ObjectTypeModal() {
                         className="inline-flex items-center gap-1 rounded-lg border border-[#E7E5E0] bg-[#F9F8F6] px-2.5 py-1.5 text-xs font-medium text-[#1C1B18] transition hover:bg-[#EFECE6]"
                       >
                         <Plus size={14} />
-                        <span>Add Property</span>
+                        <span>{t('schemaModal.addProperty')}</span>
                       </button>
                     }
                   />
@@ -357,7 +363,7 @@ export function ObjectTypeModal() {
                     className="inline-flex items-center gap-1 rounded-lg border border-[#E7E5E0] bg-[#F9F8F6] px-2.5 py-1.5 text-xs font-medium text-[#1C1B18] transition hover:bg-[#EFECE6]"
                   >
                     <Plus size={14} />
-                    <span>Add Property</span>
+                    <span>{t('schemaModal.addProperty')}</span>
                   </button>
                 )}
               </div>
@@ -380,7 +386,7 @@ export function ObjectTypeModal() {
               <div className="divide-y divide-[#EFECE6] rounded-xl border border-[#E7E5E0]">
                 {properties.length === 0 ? (
                   <div className="p-6 text-center text-xs text-[#8C877C]">
-                    No custom properties yet. Every object already includes Title and Body.
+                    {t('schemaModal.noProperties')}
                   </div>
                 ) : (
                   properties.map((prop, idx) => {
@@ -416,7 +422,7 @@ export function ObjectTypeModal() {
                             {prop.name}
                           </span>
                           <span className="rounded bg-[#F2EFE9] px-1.5 py-0.5 text-[11px] text-[#6E6A61]">
-                            {meta.label}
+                            {t(`propertyTypes.${prop.type}`)}
                           </span>
                         </div>
 
@@ -432,8 +438,8 @@ export function ObjectTypeModal() {
                             )}
                             title={
                               prop.isVisibleInCard
-                                ? 'Visible on Gallery cards'
-                                : 'Hidden on Gallery cards'
+                                ? t('schemaModal.visibleOnCards')
+                                : t('schemaModal.hiddenOnCards')
                             }
                           >
                             {prop.isVisibleInCard ? <Eye size={14} /> : <EyeOff size={14} />}
@@ -444,7 +450,7 @@ export function ObjectTypeModal() {
                             disabled={idx === 0}
                             onClick={() => moveProperty(idx, -1)}
                             className="rounded p-1 text-[#6E6A61] hover:bg-[#EFECE6] disabled:opacity-30"
-                            title="Move up"
+                            title={t('schemaModal.moveUp')}
                           >
                             <ArrowUp size={13} />
                           </button>
@@ -453,7 +459,7 @@ export function ObjectTypeModal() {
                             disabled={idx === properties.length - 1}
                             onClick={() => moveProperty(idx, 1)}
                             className="rounded p-1 text-[#6E6A61] hover:bg-[#EFECE6] disabled:opacity-30"
-                            title="Move down"
+                            title={t('schemaModal.moveDown')}
                           >
                             <ArrowDown size={13} />
                           </button>
@@ -476,7 +482,7 @@ export function ObjectTypeModal() {
                                 <button
                                   type="button"
                                   className="rounded p-1 text-[#6E6A61] hover:bg-[#EFECE6] hover:text-[#1C1B18]"
-                                  title="Edit property"
+                                  title={t('schemaModal.editProperty')}
                                 >
                                   <Pencil size={13} />
                                 </button>
@@ -487,7 +493,7 @@ export function ObjectTypeModal() {
                               type="button"
                               onClick={() => setEditingDraftPropId(prop.id)}
                               className="rounded p-1 text-[#6E6A61] hover:bg-[#EFECE6] hover:text-[#1C1B18]"
-                              title="Edit property"
+                              title={t('schemaModal.editProperty')}
                             >
                               <Pencil size={13} />
                             </button>
@@ -505,7 +511,7 @@ export function ObjectTypeModal() {
                               }
                             }}
                             className="rounded p-1 text-[#8C877C] hover:bg-red-50 hover:text-red-600"
-                            title="Delete property"
+                            title={t('schemaModal.deleteProperty')}
                           >
                             <Trash2 size={13} />
                           </button>
@@ -527,11 +533,11 @@ export function ObjectTypeModal() {
                 className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
               >
                 <Trash2 size={14} />
-                <span>Delete Type</span>
+                <span>{t('schemaModal.deleteType')}</span>
               </button>
             ) : (
               <span className="text-xs text-[#8C877C]">
-                {editingType?.isSystem ? 'System type (cannot be deleted)' : ''}
+                {editingType?.isSystem ? t('schemaModal.systemTypeHint') : ''}
               </span>
             )}
 
@@ -541,7 +547,7 @@ export function ObjectTypeModal() {
                 onClick={closeSchemaModal}
                 className="rounded-lg border border-[#E7E5E0] bg-white px-3.5 py-1.5 text-sm font-medium text-[#1C1B18] hover:bg-[#F9F8F6]"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
@@ -549,7 +555,11 @@ export function ObjectTypeModal() {
                 disabled={saving || !name.trim()}
                 className="rounded-lg bg-[#1C1B18] px-4 py-1.5 text-sm font-medium text-white transition hover:bg-[#33312C] disabled:opacity-50"
               >
-                {saving ? 'Saving...' : isEditing ? 'Save Changes' : 'Create Object Type'}
+                {saving
+                  ? t('common.saving')
+                  : isEditing
+                    ? t('schemaModal.saveChanges')
+                    : t('schemaModal.createObjectType')}
               </button>
             </div>
           </div>
@@ -559,9 +569,11 @@ export function ObjectTypeModal() {
       <ConfirmDialog
         open={confirmDeleteType}
         onOpenChange={setConfirmDeleteType}
-        title={`Delete "${editingType?.name}"?`}
-        description="This permanently deletes this object type, all its objects, and its views."
-        confirmLabel="Delete Type"
+        title={t('schemaModal.confirmDeleteTypeTitle', {
+          name: editingType?.name ?? '',
+        })}
+        description={t('schemaModal.confirmDeleteTypeDesc')}
+        confirmLabel={t('schemaModal.deleteType')}
         destructive
         onConfirm={async () => {
           if (!editingType) return;
@@ -576,9 +588,9 @@ export function ObjectTypeModal() {
         onOpenChange={(open) => {
           if (!open) setConfirmDeletePropId(null);
         }}
-        title="Delete Property?"
-        description="Removing this property deletes its definition and cleans its values from all objects of this type."
-        confirmLabel="Delete Property"
+        title={t('schemaModal.confirmDeletePropTitle')}
+        description={t('schemaModal.confirmDeletePropDesc')}
+        confirmLabel={t('schemaModal.deleteProperty')}
         destructive
         onConfirm={async () => {
           if (!editingType || !confirmDeletePropId) return;

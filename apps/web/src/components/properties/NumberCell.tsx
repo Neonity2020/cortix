@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/cn';
+import { useI18n } from '@/lib/i18n';
 import { formatNumberValue } from '@cortix/core';
 import type { PropertyConfigMap, PropertySchema } from '@cortix/core';
 import type { PropertyEditorProps } from './TextCell';
@@ -11,6 +12,7 @@ export function NumberCell({
   readOnly,
   onChange,
 }: PropertyEditorProps<PropertySchema<'number'>>) {
+  const { t } = useI18n();
   const numValue = typeof value === 'number' && Number.isFinite(value) ? value : null;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(numValue !== null ? String(numValue) : '');
@@ -98,7 +100,7 @@ export function NumberCell({
         formatted ? 'font-medium text-[#1C1B18]' : 'text-[#A8A296]',
       )}
     >
-      {formatted || (mode === 'field' ? 'Empty' : '—')}
+      {formatted || (mode === 'field' ? t('common.empty') : '—')}
     </button>
   );
 }

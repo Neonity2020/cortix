@@ -14,9 +14,10 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { PALETTE_COLORS, PALETTE_COLOR_KEYS, getColorStyle } from '@/lib/colors';
+import { PALETTE_COLOR_KEYS, getColorStyle } from '@/lib/colors';
 import { ObjectIcon } from '@/lib/icons';
 import { cn } from '@/lib/cn';
+import { getLocalizedColorLabel, useI18n } from '@/lib/i18n';
 import { generateId } from '@cortix/core';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import type {
@@ -88,6 +89,7 @@ export function PropertyConfigForm({
   onCancel,
   onDelete,
 }: PropertyConfigFormProps) {
+  const { locale, t } = useI18n();
   const typesById = useSchemaStore((s) => s.typesById);
   const orderedTypeIds = useSchemaStore((s) => s.orderedTypeIds);
 
@@ -185,7 +187,7 @@ export function PropertyConfigForm({
 
     return {
       id,
-      name: name.trim() || PROPERTY_TYPE_META[propType].label,
+      name: name.trim() || t(`propertyTypes.${propType}`),
       type: propType,
       isVisibleInCard,
       config,
@@ -234,7 +236,7 @@ export function PropertyConfigForm({
     >
       <div>
         <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
-          Property Name
+          {t('propertyConfig.propertyName')}
         </label>
         <input
           type="text"
@@ -247,25 +249,25 @@ export function PropertyConfigForm({
               void handleSubmit();
             }
           }}
-          placeholder="e.g. Rating, Status, Author..."
+          placeholder={t('propertyConfig.propertyNamePlaceholder')}
           className="w-full rounded-lg border border-[#E7E5E0] bg-white px-2.5 py-1.5 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
         />
       </div>
 
       <div>
         <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
-          Property Type
+          {t('propertyConfig.propertyType')}
         </label>
         <div className="grid grid-cols-2 gap-1">
-          {(Object.keys(PROPERTY_TYPE_META) as PropertyType[]).map((t) => {
-            const meta = PROPERTY_TYPE_META[t];
+          {(Object.keys(PROPERTY_TYPE_META) as PropertyType[]).map((pt) => {
+            const meta = PROPERTY_TYPE_META[pt];
             const Icon = meta.icon;
-            const active = propType === t;
+            const active = propType === pt;
             return (
               <button
-                key={t}
+                key={pt}
                 type="button"
-                onClick={() => setPropType(t)}
+                onClick={() => setPropType(pt)}
                 className={cn(
                   'flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-left text-xs transition',
                   active
@@ -274,7 +276,7 @@ export function PropertyConfigForm({
                 )}
               >
                 <Icon size={13} className="shrink-0" />
-                <span className="truncate">{meta.label}</span>
+                <span className="truncate">{t(`propertyTypes.${pt}`)}</span>
               </button>
             );
           })}
@@ -285,13 +287,17 @@ export function PropertyConfigForm({
       {(propType === 'text' || propType === 'url') && (
         <div>
           <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
-            Placeholder
+            {t('propertyConfig.placeholder')}
           </label>
           <input
             type="text"
             value={placeholder}
             onChange={(e) => setPlaceholder(e.target.value)}
-            placeholder={propType === 'url' ? 'https://example.com' : 'Optional placeholder text'}
+            placeholder={
+              propType === 'url'
+                ? t('propertyConfig.urlPlaceholderHint')
+                : t('propertyConfig.textPlaceholderHint')
+            }
             className="w-full rounded-lg border border-[#E7E5E0] px-2.5 py-1.5 text-xs focus:border-[#1C1B18] focus:outline-none"
           />
         </div>
@@ -301,7 +307,7 @@ export function PropertyConfigForm({
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
-              Format
+              {t('propertyConfig.format')}
             </label>
             <select
               value={numberFormat}
@@ -310,15 +316,15 @@ export function PropertyConfigForm({
               }
               className="w-full rounded-lg border border-[#E7E5E0] bg-white px-2 py-1.5 text-xs focus:border-[#1C1B18] focus:outline-none"
             >
-              <option value="integer">Integer</option>
-              <option value="decimal">Decimal</option>
-              <option value="currency">Currency ($)</option>
+              <option value="integer">{t('propertyConfig.formatInteger')}</option>
+              <option value="decimal">{t('propertyConfig.formatDecimal')}</option>
+              <option value="currency">{t('propertyConfig.formatCurrency')}</option>
             </select>
           </div>
           {numberFormat !== 'integer' && (
             <div>
               <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
-                Decimals
+                {t('propertyConfig.decimals')}
               </label>
               <input
                 type="number"
@@ -341,14 +347,14 @@ export function PropertyConfigForm({
             onChange={(e) => setIncludeTime(e.target.checked)}
             className="rounded border-[#D5D1C8]"
           />
-          <span>Include time (HH:mm)</span>
+          <span>{t('propertyConfig.includeTime')}</span>
         </label>
       )}
 
       {(propType === 'select' || propType === 'multi_select') && (
         <div>
           <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
-            Options ({options.length})
+            {t('propertyConfig.optionsCount', { count: options.length })}
           </label>
           <div className="max-h-36 space-y-1 overflow-y-auto pr-1">
             {options.map((opt) => {
@@ -369,7 +375,7 @@ export function PropertyConfigForm({
                   >
                     {PALETTE_COLOR_KEYS.map((c) => (
                       <option key={c} value={c}>
-                        {PALETTE_COLORS[c].label}
+                        {getLocalizedColorLabel(locale, c)}
                       </option>
                     ))}
                   </select>
@@ -393,7 +399,7 @@ export function PropertyConfigForm({
                     type="button"
                     onClick={() => setOptions(options.filter((o) => o.id !== opt.id))}
                     className="rounded p-1 text-[#8C877C] hover:bg-red-50 hover:text-red-600"
-                    aria-label="Remove option"
+                    aria-label={t('propertyConfig.removeOptionAria')}
                   >
                     <X size={13} />
                   </button>
@@ -410,7 +416,7 @@ export function PropertyConfigForm({
             >
               {PALETTE_COLOR_KEYS.map((c) => (
                 <option key={c} value={c}>
-                  {PALETTE_COLORS[c].label}
+                  {getLocalizedColorLabel(locale, c)}
                 </option>
               ))}
             </select>
@@ -424,7 +430,7 @@ export function PropertyConfigForm({
                   handleAddOption();
                 }
               }}
-              placeholder="Add option..."
+              placeholder={t('propertyConfig.addOptionPlaceholder')}
               className="h-7 min-w-0 flex-1 rounded border border-[#E7E5E0] px-2 text-xs focus:border-[#1C1B18] focus:outline-none"
             />
             <button
@@ -442,7 +448,7 @@ export function PropertyConfigForm({
         <div className="space-y-2">
           <div>
             <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
-              Target Object Type
+              {t('propertyConfig.targetObjectType')}
             </label>
             <div className="relative">
               <select
@@ -451,11 +457,11 @@ export function PropertyConfigForm({
                 className="w-full rounded-lg border border-[#E7E5E0] bg-white px-2.5 py-1.5 text-xs focus:border-[#1C1B18] focus:outline-none"
               >
                 {orderedTypeIds.map((id) => {
-                  const t = typesById[id];
-                  if (!t) return null;
+                  const typeItem = typesById[id];
+                  if (!typeItem) return null;
                   return (
-                    <option key={t.id} value={t.id}>
-                      {t.name} ({t.pluralName})
+                    <option key={typeItem.id} value={typeItem.id}>
+                      {typeItem.name} ({typeItem.pluralName})
                     </option>
                   );
                 })}
@@ -468,7 +474,11 @@ export function PropertyConfigForm({
                   color={typesById[targetTypeId].color}
                   size={12}
                 />
-                <span>Links to {typesById[targetTypeId].pluralName}</span>
+                <span>
+                  {t('propertyConfig.linksTo', {
+                    name: typesById[targetTypeId].pluralName,
+                  })}
+                </span>
               </div>
             )}
           </div>
@@ -479,7 +489,7 @@ export function PropertyConfigForm({
               onChange={(e) => setAllowMultiple(e.target.checked)}
               className="rounded border-[#D5D1C8]"
             />
-            <span>Allow multiple linked objects</span>
+            <span>{t('propertyConfig.allowMultiple')}</span>
           </label>
         </div>
       )}
@@ -491,7 +501,7 @@ export function PropertyConfigForm({
           onChange={(e) => setIsVisibleInCard(e.target.checked)}
           className="rounded border-[#D5D1C8]"
         />
-        <span>Show on Gallery Cards</span>
+        <span>{t('propertyConfig.showOnCards')}</span>
       </label>
 
       {confirmConversion && (
@@ -499,11 +509,11 @@ export function PropertyConfigForm({
           <div className="flex items-start gap-2">
             <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-600" />
             <div>
-              <div className="font-semibold">Confirm Type Conversion</div>
+              <div className="font-semibold">
+                {t('propertyConfig.convertWarningTitle')}
+              </div>
               <p className="mt-0.5 text-[11px] leading-relaxed">
-                Changing this property&apos;s type will convert compatible values and
-                safely reset incompatible existing values to empty. Click{' '}
-                <strong>Confirm Convert</strong> to proceed.
+                {t('propertyConfig.convertWarningDesc')}
               </p>
             </div>
           </div>
@@ -518,7 +528,7 @@ export function PropertyConfigForm({
             className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
           >
             <Trash2 size={13} />
-            <span>Delete</span>
+            <span>{t('common.delete')}</span>
           </button>
         ) : (
           <span />
@@ -531,7 +541,7 @@ export function PropertyConfigForm({
               onClick={onCancel}
               className="rounded-lg border border-[#E7E5E0] px-2.5 py-1.5 text-xs font-medium text-[#6E6A61] hover:bg-[#F9F8F6]"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
           )}
           <button
@@ -546,12 +556,12 @@ export function PropertyConfigForm({
             )}
           >
             {saving
-              ? 'Saving...'
+              ? t('common.saving')
               : confirmConversion
-                ? 'Confirm Convert'
+                ? t('propertyConfig.confirmConvert')
                 : existingProperty
-                  ? 'Save Property'
-                  : 'Add Property'}
+                  ? t('propertyConfig.saveProperty')
+                  : t('propertyConfig.addProperty')}
           </button>
         </div>
       </div>

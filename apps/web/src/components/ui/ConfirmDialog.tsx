@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { AlertTriangle, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { useI18n } from '@/lib/i18n';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -18,11 +19,15 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel,
+  cancelLabel,
   destructive = false,
   onConfirm,
 }: ConfirmDialogProps) {
+  const { t } = useI18n();
+  const resolvedConfirm = confirmLabel ?? t('common.confirm');
+  const resolvedCancel = cancelLabel ?? t('common.cancel');
+
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -46,7 +51,7 @@ export function ConfirmDialog({
               <button
                 type="button"
                 className="rounded-md p-1 text-[#6E6A61] hover:bg-[#F2EFE9] hover:text-[#1C1B18]"
-                aria-label="Close"
+                aria-label={t('common.close')}
               >
                 <X size={16} />
               </button>
@@ -58,7 +63,7 @@ export function ConfirmDialog({
                 type="button"
                 className="rounded-lg border border-[#E7E5E0] bg-white px-3.5 py-1.5 text-sm font-medium text-[#1C1B18] transition hover:bg-[#F9F8F6]"
               >
-                {cancelLabel}
+                {resolvedCancel}
               </button>
             </Dialog.Close>
             <button
@@ -74,7 +79,7 @@ export function ConfirmDialog({
                   : 'bg-[#1C1B18] hover:bg-[#33312C]',
               )}
             >
-              {confirmLabel}
+              {resolvedConfirm}
             </button>
           </div>
         </Dialog.Content>

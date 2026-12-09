@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/cn';
+import { useI18n } from '@/lib/i18n';
 import type { PropertyConfigMap, PropertySchema } from '@cortix/core';
 
 export interface PropertyEditorProps<T extends PropertySchema = PropertySchema> {
@@ -17,6 +18,7 @@ export function TextCell({
   readOnly,
   onChange,
 }: PropertyEditorProps<PropertySchema<'text'>>) {
+  const { t } = useI18n();
   const strValue = typeof value === 'string' ? value : '';
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(strValue);
@@ -29,7 +31,7 @@ export function TextCell({
 
   const placeholder =
     (property.config as PropertyConfigMap['text'])?.placeholder ||
-    (mode === 'field' ? 'Empty' : '');
+    (mode === 'field' ? t('common.empty') : '');
 
   const commit = () => {
     setEditing(false);

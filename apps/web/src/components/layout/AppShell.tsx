@@ -3,8 +3,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { ObjectDetailModal } from '@/components/object/ObjectDetailModal';
 import { ObjectDetailPage } from '@/components/object/ObjectDetailPage';
 import { ObjectTypeModal } from '@/components/schema/ObjectTypeModal';
+import { SettingsModal } from '@/components/settings/SettingsModal';
 import { CollectionPage } from '@/components/views/CollectionPage';
+import { useI18n } from '@/lib/i18n';
 import { useSchemaStore } from '@/stores/useSchemaStore';
+import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import {
   clampSidebarWidth,
@@ -37,9 +40,29 @@ export function AppShell() {
   const syncFromUrl = useWorkspaceStore((s) => s.syncFromUrl);
   const navigateToType = useWorkspaceStore((s) => s.navigateToType);
 
+  const spaceName = useSettingsStore((s) => s.spaceName);
+  const { t } = useI18n();
+
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState<number>(readStoredSidebarWidth);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === ',') {
+        e.preventDefault();
+        const { settingsOpen, openSettings, closeSettings } =
+          useSettingsStore.getState();
+        if (settingsOpen) {
+          closeSettings();
+        } else {
+          openSettings();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const handleCommitSidebarWidth = useCallback((nextWidth: number) => {
     const clamped = clampSidebarWidth(nextWidth);
@@ -86,7 +109,7 @@ export function AppShell() {
       <div className="flex h-dvh items-center justify-center bg-[#F9F8F6] p-6">
         <div className="max-w-md rounded-xl border border-red-200 bg-white p-6 shadow-sm">
           <h1 className="text-base font-semibold text-red-700">
-            Database Initialization Failed
+            {t('app.dbInitFailed')}
           </h1>
           <p className="mt-2 text-sm text-[#6E6A61]">{initError}</p>
         </div>
@@ -100,7 +123,7 @@ export function AppShell() {
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#E7E5E0] border-t-[#1C1B18]" />
           <p className="text-sm font-medium text-[#6E6A61]">
-            Starting Cortix Object Engine...
+            {t('app.startingEngine')}
           </p>
         </div>
       </div>
@@ -114,12 +137,14 @@ export function AppShell() {
         <button
           type="button"
           onClick={() => setMobileNavOpen(true)}
-          aria-label="Open navigation"
+          aria-label={t('app.openNavigation')}
           className="flex h-8 w-8 items-center justify-center rounded-lg text-[#6E6A61] transition hover:bg-[#EFECE6] hover:text-[#1C1B18]"
         >
           <Menu size={18} />
         </button>
-        <span className="text-sm font-semibold tracking-tight">Cortix</span>
+        <span className="truncate text-sm font-semibold tracking-tight">
+          {spaceName.trim() || 'Cortix'}
+        </span>
       </div>
 
       <Sidebar
@@ -135,7 +160,7 @@ export function AppShell() {
       {mobileNavOpen && (
         <button
           type="button"
-          aria-label="Close navigation"
+          aria-label={t('app.closeNavigation')}
           onClick={() => setMobileNavOpen(false)}
           className="fixed inset-0 z-40 bg-black/30 md:hidden"
         />
@@ -151,6 +176,11 @@ export function AppShell() {
 
       <ObjectDetailModal />
       <ObjectTypeModal />
+      <SettingsModal
+        sidebarWidth={sidebarWidth}
+        onSidebarWidthChange={setSidebarWidth}
+        onSidebarWidthCommit={handleCommitSidebarWidth}
+      />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { objectRepo } from '@cortix/db';
 import { ObjectIcon } from '@/lib/icons';
 import { cn } from '@/lib/cn';
+import { useI18n } from '@/lib/i18n';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import type {
@@ -26,6 +27,7 @@ export function RelationCell({
   onChange,
   onOpenObject,
 }: RelationCellProps) {
+  const { t } = useI18n();
   const summariesById = useSchemaStore((s) => s.summariesById);
   const typesById = useSchemaStore((s) => s.typesById);
   const upsertSummary = useSchemaStore((s) => s.upsertSummary);
@@ -122,7 +124,11 @@ export function RelationCell({
     if (selectedIds.length === 0) {
       return (
         <span className="text-xs text-[#A8A296]">
-          {readOnly ? '—' : mode === 'field' ? `Link ${targetType?.name ?? 'Object'}...` : '—'}
+          {readOnly
+            ? '—'
+            : mode === 'field'
+              ? t('cells.linkTarget', { name: targetType?.name ?? t('detail.objectFallback') })
+              : '—'}
         </span>
       );
     }
@@ -131,7 +137,7 @@ export function RelationCell({
       <div className="flex flex-wrap items-center gap-1">
         {selectedIds.map((id) => {
           const summary = summariesById[id];
-          const label = summary?.title || 'Untitled';
+          const label = summary?.title || t('common.untitled');
           const icon = summary?.icon ?? targetType?.icon;
 
           return (
@@ -160,7 +166,7 @@ export function RelationCell({
                     onChange(next.length > 0 ? next : []);
                   }}
                   className="rounded p-0.5 text-[#8C877C] hover:bg-[#E7E5E0] hover:text-[#1C1B18]"
-                  aria-label={`Unlink ${label}`}
+                  aria-label={t('cells.unlinkTarget', { label })}
                 >
                   <X size={10} />
                 </button>
@@ -201,7 +207,9 @@ export function RelationCell({
                 ? 'opacity-70 max-md:opacity-100 md:group-hover:opacity-100'
                 : 'opacity-0 max-md:opacity-100 md:group-hover:opacity-100',
             )}
-            title={`Link ${targetType?.name ?? 'Object'}`}
+            title={t('cells.linkTargetTitle', {
+              name: targetType?.name ?? t('detail.objectFallback'),
+            })}
           >
             <Plus size={13} />
           </button>
@@ -214,8 +222,12 @@ export function RelationCell({
             className="z-50 w-72 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-2 shadow-xl"
           >
             <div className="mb-1.5 flex items-center justify-between px-1 text-[11px] font-medium text-[#6E6A61]">
-              <span>Link {targetType?.pluralName ?? 'Objects'}</span>
-              <span>{config.allowMultiple ? 'Multiple' : 'Single'}</span>
+              <span>
+                {t('cells.linkHeading', {
+                  name: targetType?.pluralName ?? t('sidebar.objectsFallback'),
+                })}
+              </span>
+              <span>{config.allowMultiple ? t('cells.multiple') : t('cells.single')}</span>
             </div>
 
             <input
@@ -229,7 +241,9 @@ export function RelationCell({
                   void handleCreateAndLink();
                 }
               }}
-              placeholder={`Search or create ${targetType?.name ?? 'object'}...`}
+              placeholder={t('cells.searchOrCreateObject', {
+                name: targetType?.name ?? t('detail.objectFallback').toLowerCase(),
+              })}
               className="mb-1.5 w-full rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-2.5 py-1.5 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:bg-white focus:outline-none"
             />
 
@@ -253,7 +267,7 @@ export function RelationCell({
                         size={14}
                       />
                       <span className="truncate text-[#1C1B18]">
-                        {item.title || 'Untitled'}
+                        {item.title || t('common.untitled')}
                       </span>
                     </span>
                     {selected && <Check size={13} className="shrink-0 text-[#1C1B18]" />}
@@ -270,14 +284,19 @@ export function RelationCell({
                 >
                   <Plus size={13} className="shrink-0 text-amber-600" />
                   <span className="truncate">
-                    Create &amp; link {targetType.name} &ldquo;{query.trim()}&rdquo;
+                    {t('cells.createAndLink', {
+                      type: targetType.name,
+                      query: query.trim(),
+                    })}
                   </span>
                 </button>
               )}
 
               {candidates.length === 0 && !query.trim() && (
                 <div className="px-2 py-3 text-center text-xs text-[#8C877C]">
-                  No {targetType?.pluralName ?? 'objects'} yet. Type a name to create one.
+                  {t('cells.noObjectsYet', {
+                    name: targetType?.pluralName ?? t('sidebar.objectsFallback').toLowerCase(),
+                  })}
                 </div>
               )}
             </div>

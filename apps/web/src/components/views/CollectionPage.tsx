@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { objectRepo } from '@cortix/db';
 import { viewRepo } from '@cortix/db';
+import { useI18n } from '@/lib/i18n';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import type {
@@ -19,6 +20,7 @@ interface CollectionPageProps {
 }
 
 export function CollectionPage({ typeId }: CollectionPageProps) {
+  const { t } = useI18n();
   const schema = useSchemaStore((s) => s.typesById[typeId]);
   const refreshCounts = useSchemaStore((s) => s.refreshCounts);
   const upsertSummary = useSchemaStore((s) => s.upsertSummary);
@@ -176,7 +178,7 @@ export function CollectionPage({ typeId }: CollectionPageProps) {
   if (!schema || !activeView) {
     return (
       <div className="flex flex-1 items-center justify-center text-sm text-[#8C877C]">
-        Loading collection...
+        {t('table.loadingCollection')}
       </div>
     );
   }
@@ -214,7 +216,7 @@ export function CollectionPage({ typeId }: CollectionPageProps) {
       {
         spaceId: schema.spaceId,
         typeId: schema.id,
-        title: `Untitled ${schema.name}`,
+        title: t('table.untitledPrefix', { name: schema.name }),
         icon: schema.icon,
       },
       schema,

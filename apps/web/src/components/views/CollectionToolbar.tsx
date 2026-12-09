@@ -11,6 +11,8 @@ import {
 import { useState } from 'react';
 import { ObjectIcon } from '@/lib/icons';
 import { cn } from '@/lib/cn';
+import { useI18n } from '@/lib/i18n';
+import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import type { ObjectTypeSchema } from '@cortix/core';
 import type { CollectionView, ViewLayout } from '@cortix/core';
@@ -47,6 +49,8 @@ export function CollectionToolbar({
   onCreateObject,
 }: CollectionToolbarProps) {
   const openSchemaModal = useWorkspaceStore((s) => s.openSchemaModal);
+  const showQueryStats = useSettingsStore((s) => s.showQueryStats);
+  const { t } = useI18n();
 
   const [newViewOpen, setNewViewOpen] = useState(false);
   const [newViewName, setNewViewName] = useState('');
@@ -90,9 +94,11 @@ export function CollectionToolbar({
               <span className="rounded-full bg-[#F2EFE9] px-2 py-0.5 text-xs font-medium tabular-nums text-[#6E6A61]">
                 {objectCount}
               </span>
-              <span className="text-[11px] tabular-nums text-[#9E998E]">
-                {durationMs.toFixed(1)} ms
-              </span>
+              {showQueryStats && (
+                <span className="text-[11px] tabular-nums text-[#9E998E]">
+                  {durationMs.toFixed(1)} ms
+                </span>
+              )}
             </div>
             {schema.description && (
               <p className="text-xs text-[#6E6A61]">{schema.description}</p>
@@ -107,7 +113,7 @@ export function CollectionToolbar({
             className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E5E0] bg-white px-3 py-1.5 text-xs font-medium text-[#4A4740] transition hover:bg-[#F9F8F6] hover:text-[#1C1B18]"
           >
             <Settings2 size={14} />
-            <span>Schema</span>
+            <span>{t('toolbar.schema')}</span>
           </button>
 
           <button
@@ -116,7 +122,7 @@ export function CollectionToolbar({
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#1C1B18] px-3.5 py-1.5 text-xs font-medium text-white shadow-xs transition hover:bg-[#33312C]"
           >
             <Plus size={14} />
-            <span>New {schema.name}</span>
+            <span>{t('toolbar.newObject', { name: schema.name })}</span>
           </button>
         </div>
       </div>
@@ -157,7 +163,7 @@ export function CollectionToolbar({
                       void onDeleteView(view.id);
                     }}
                     className="hidden pr-1.5 text-[#8C877C] hover:text-red-600 max-md:inline-flex md:group-hover:inline-flex"
-                    title={`Delete ${view.name} view`}
+                    title={t('toolbar.deleteViewTitle', { name: view.name })}
                   >
                     <Trash2 size={11} />
                   </button>
@@ -171,10 +177,10 @@ export function CollectionToolbar({
               <button
                 type="button"
                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-[#6E6A61] hover:bg-[#FAF9F7] hover:text-[#1C1B18]"
-                title="Add custom view"
+                title={t('toolbar.addViewTitle')}
               >
                 <Plus size={13} />
-                <span>View</span>
+                <span>{t('toolbar.viewLabel')}</span>
               </button>
             </Popover.Trigger>
             <Popover.Portal>
@@ -194,14 +200,14 @@ export function CollectionToolbar({
                   className="space-y-2.5"
                 >
                   <div className="text-xs font-semibold text-[#1C1B18]">
-                    Create Collection View
+                    {t('toolbar.createViewTitle')}
                   </div>
                   <input
                     type="text"
                     autoFocus
                     value={newViewName}
                     onChange={(e) => setNewViewName(e.target.value)}
-                    placeholder="e.g. Reading Now, Favorites..."
+                    placeholder={t('toolbar.viewNamePlaceholder')}
                     className="w-full rounded-lg border border-[#E7E5E0] px-2.5 py-1.5 text-xs focus:border-[#1C1B18] focus:outline-none"
                   />
                   <div className="grid grid-cols-2 gap-1.5">
@@ -216,7 +222,7 @@ export function CollectionToolbar({
                       )}
                     >
                       <Table2 size={13} />
-                      Table
+                      {t('toolbar.table')}
                     </button>
                     <button
                       type="button"
@@ -229,14 +235,14 @@ export function CollectionToolbar({
                       )}
                     >
                       <LayoutGrid size={13} />
-                      Gallery
+                      {t('toolbar.gallery')}
                     </button>
                   </div>
                   <button
                     type="submit"
                     className="w-full rounded-lg bg-[#1C1B18] py-1.5 text-xs font-medium text-white hover:bg-[#33312C]"
                   >
-                    Create View
+                    {t('toolbar.createViewBtn')}
                   </button>
                 </form>
               </Popover.Content>
@@ -249,7 +255,7 @@ export function CollectionToolbar({
           <div
             className="inline-flex rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] p-0.5"
             role="group"
-            aria-label="Layout switcher"
+            aria-label={t('toolbar.layoutSwitcherAria')}
           >
             <button
               type="button"
@@ -260,10 +266,10 @@ export function CollectionToolbar({
                   ? 'bg-white text-[#1C1B18] shadow-2xs'
                   : 'text-[#6E6A61] hover:text-[#1C1B18]',
               )}
-              title="Table layout"
+              title={t('toolbar.tableTooltip')}
             >
               <Table2 size={12} />
-              <span>Table</span>
+              <span>{t('toolbar.table')}</span>
             </button>
             <button
               type="button"
@@ -274,10 +280,10 @@ export function CollectionToolbar({
                   ? 'bg-white text-[#1C1B18] shadow-2xs'
                   : 'text-[#6E6A61] hover:text-[#1C1B18]',
               )}
-              title="Gallery layout"
+              title={t('toolbar.galleryTooltip')}
             >
               <LayoutGrid size={12} />
-              <span>Gallery</span>
+              <span>{t('toolbar.gallery')}</span>
             </button>
           </div>
 
@@ -290,7 +296,9 @@ export function CollectionToolbar({
               type="text"
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder={`Search ${schema.pluralName.toLowerCase()}...`}
+              placeholder={t('toolbar.searchPlaceholder', {
+                name: schema.pluralName.toLowerCase(),
+              })}
               className="h-7 w-44 max-md:w-40 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] pr-2.5 pl-7 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:bg-white focus:outline-none"
             />
           </div>
@@ -318,7 +326,7 @@ export function CollectionToolbar({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E5E0] bg-white px-2.5 py-1 text-xs font-medium text-[#4A4740] transition hover:bg-[#F9F8F6]"
                 >
                   <Columns3 size={13} />
-                  <span>Columns</span>
+                  <span>{t('toolbar.columns')}</span>
                 </button>
               </Popover.Trigger>
               <Popover.Portal>
@@ -328,7 +336,7 @@ export function CollectionToolbar({
                   className="z-50 w-56 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-2.5 shadow-xl"
                 >
                   <div className="mb-1.5 px-1 text-[11px] font-semibold text-[#6E6A61] uppercase">
-                    Visible Columns
+                    {t('toolbar.visibleColumns')}
                   </div>
                   <div className="max-h-60 space-y-1 overflow-y-auto">
                     {schema.properties.map((prop) => {
