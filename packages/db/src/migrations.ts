@@ -561,6 +561,9 @@ export async function seedMockObjects(
         case 'text':
           props[prop.id] = `${adj} ${noun} note ${i + 1}`;
           break;
+        case 'url':
+          props[prop.id] = `https://example.com/${schema.name.toLowerCase()}/${i + 1}`;
+          break;
         case 'number':
           props[prop.id] = Number((((i * 7) % 50) / 10 + 0.5).toFixed(1));
           break;

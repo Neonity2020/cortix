@@ -1,5 +1,5 @@
 import { ArrowUpRight, Link2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { objectRepo } from '@cortix/db';
 import { ObjectIcon } from '@/lib/icons';
 import { useSchemaStore } from '@/stores/useSchemaStore';
@@ -20,12 +20,16 @@ export function ReferencedBySection({
 
   const [refs, setRefs] = useState<BacklinkReference[]>([]);
   const [loading, setLoading] = useState(true);
+  const loadedForIdRef = useRef<ObjectId | null>(null);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    if (loadedForIdRef.current !== objectId) {
+      setLoading(true);
+    }
     void objectRepo.getReferencedBy(objectId, typesById).then((rows) => {
       if (active) {
+        loadedForIdRef.current = objectId;
         setRefs(rows);
         setLoading(false);
       }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeUrl } from './utils';
 import type {
   PropertySchema,
   PropertyType,
@@ -25,6 +26,7 @@ export const selectOptionSchema = z.object({
 
 export const propertyTypeSchema = z.enum([
   'text',
+  'url',
   'number',
   'date',
   'checkbox',
@@ -70,6 +72,14 @@ export function validatePropertyValue(
       const parsed = z.string().safeParse(value);
       if (!parsed.success) return { success: false, error: 'Expected text string' };
       return { success: true, value: parsed.data === '' ? null : parsed.data };
+    }
+    case 'url': {
+      const parsed = z.string().safeParse(value);
+      if (!parsed.success) return { success: false, error: 'Expected URL string' };
+      if (parsed.data.trim() === '') return { success: true, value: null };
+      const normalized = normalizeUrl(parsed.data);
+      if (!normalized) return { success: false, error: 'Expected a valid http(s) URL' };
+      return { success: true, value: normalized };
     }
     case 'number': {
       const parsed = z.number().finite().safeParse(value);
@@ -139,6 +149,10 @@ export function coercePropertyValue(
       if (typeof value === 'string') return value;
       if (typeof value === 'number') return String(value);
       if (typeof value === 'boolean') return value ? 'true' : 'false';
+      return null;
+    }
+    case 'url': {
+      if (typeof value === 'string') return normalizeUrl(value);
       return null;
     }
     case 'number': {

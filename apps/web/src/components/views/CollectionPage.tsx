@@ -111,10 +111,10 @@ export function CollectionPage({ typeId }: CollectionPageProps) {
 
   const handleUpdateTitle = useCallback(
     async (objectId: string, title: string) => {
-      const updatedAt = await objectRepo.updateObjectTitle(objectId, title);
+      const optimisticNow = Date.now();
       setObjects((prev) =>
         prev.map((o) =>
-          o.id === objectId ? { ...o, title, updatedAt } : o,
+          o.id === objectId ? { ...o, title, updatedAt: optimisticNow } : o,
         ),
       );
       if (schema) {
@@ -125,24 +125,52 @@ export function CollectionPage({ typeId }: CollectionPageProps) {
           icon: schema.icon,
         });
       }
-      bumpDataVersion();
+      try {
+        const updatedAt = await objectRepo.updateObjectTitle(objectId, title);
+        setObjects((prev) =>
+          prev.map((o) =>
+            o.id === objectId ? { ...o, title, updatedAt } : o,
+          ),
+        );
+        bumpDataVersion();
+      } catch (err) {
+        console.error('[Cortix] Failed to update title:', err);
+        void runQuery();
+      }
     },
-    [schema, upsertSummary, bumpDataVersion],
+    [schema, upsertSummary, bumpDataVersion, runQuery],
   );
 
   const handleUpdateProperty = useCallback(
     async (objectId: string, propertyId: PropertyId, value: PropertyValue) => {
       if (!schema) return;
-      const saved = await objectRepo.updateObjectProperty(
-        objectId,
-        propertyId,
-        value,
-        schema,
+      setObjects((prev) =>
+        prev.map((o) => {
+          if (o.id !== objectId) return o;
+          const nextProps = { ...o.properties };
+          if (value === null || (Array.isArray(value) && value.length === 0)) {
+            delete nextProps[propertyId];
+          } else {
+            nextProps[propertyId] = value;
+          }
+          return { ...o, properties: nextProps, updatedAt: Date.now() };
+        }),
       );
-      setObjects((prev) => prev.map((o) => (o.id === objectId ? saved : o)));
-      bumpDataVersion();
+      try {
+        const saved = await objectRepo.updateObjectProperty(
+          objectId,
+          propertyId,
+          value,
+          schema,
+        );
+        setObjects((prev) => prev.map((o) => (o.id === objectId ? saved : o)));
+        bumpDataVersion();
+      } catch (err) {
+        console.error('[Cortix] Failed to update property:', err);
+        void runQuery();
+      }
     },
-    [schema, bumpDataVersion],
+    [schema, bumpDataVersion, runQuery],
   );
 
   if (!schema || !activeView) {

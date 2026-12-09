@@ -67,10 +67,22 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
 
   syncFromUrl(fallbackTypeId) {
     const parsed = parseLocationRoute();
+    const current = get().route;
     if (parsed) {
-      set({ route: parsed });
+      const same =
+        parsed.kind === current.kind &&
+        (parsed.kind === 'collection' && current.kind === 'collection'
+          ? parsed.typeId === current.typeId
+          : parsed.kind === 'object' && current.kind === 'object'
+            ? parsed.objectId === current.objectId
+            : false);
+      if (!same) {
+        set({ route: parsed });
+      }
     } else {
-      set({ route: { kind: 'collection', typeId: fallbackTypeId } });
+      if (current.kind !== 'collection' || current.typeId !== fallbackTypeId) {
+        set({ route: { kind: 'collection', typeId: fallbackTypeId } });
+      }
       pushUrl(`/type/${encodeURIComponent(fallbackTypeId)}`);
     }
   },

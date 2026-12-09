@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Calendar,
   CheckSquare,
+  Globe,
   Hash,
   Link2,
   ListChecks,
@@ -32,6 +33,7 @@ export const PROPERTY_TYPE_META: Record<
   { label: string; description: string; icon: typeof Type }
 > = {
   text: { label: 'Text', description: 'Single-line text', icon: Type },
+  url: { label: 'URL', description: 'Website hyperlink', icon: Globe },
   number: { label: 'Number', description: 'Integer, decimal, or currency', icon: Hash },
   date: { label: 'Date', description: 'Calendar date or timestamp', icon: Calendar },
   checkbox: { label: 'Checkbox', description: 'True / false toggle', icon: CheckSquare },
@@ -55,6 +57,8 @@ function defaultConfigForType(
   switch (type) {
     case 'text':
       return { placeholder: '' };
+    case 'url':
+      return { placeholder: 'https://...' };
     case 'number':
       return { format: 'decimal', precision: 1 };
     case 'date':
@@ -98,8 +102,8 @@ export function PropertyConfigForm({
 
   // Type-specific state
   const [placeholder, setPlaceholder] = useState(
-    existingProperty?.type === 'text'
-      ? ((existingProperty.config as PropertyConfigMap['text']).placeholder ?? '')
+    existingProperty?.type === 'text' || existingProperty?.type === 'url'
+      ? ((existingProperty.config as PropertyConfigMap['text'] | PropertyConfigMap['url']).placeholder ?? '')
       : '',
   );
   const [numberFormat, setNumberFormat] = useState<'integer' | 'decimal' | 'currency'>(
@@ -159,7 +163,7 @@ export function PropertyConfigForm({
       fallbackTargetTypeId,
     );
 
-    if (propType === 'text') {
+    if (propType === 'text' || propType === 'url') {
       config = { placeholder: placeholder.trim() || undefined };
     } else if (propType === 'number') {
       config = {
@@ -278,7 +282,7 @@ export function PropertyConfigForm({
       </div>
 
       {/* Type-specific configuration */}
-      {propType === 'text' && (
+      {(propType === 'text' || propType === 'url') && (
         <div>
           <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
             Placeholder
@@ -287,7 +291,7 @@ export function PropertyConfigForm({
             type="text"
             value={placeholder}
             onChange={(e) => setPlaceholder(e.target.value)}
-            placeholder="Optional placeholder text"
+            placeholder={propType === 'url' ? 'https://example.com' : 'Optional placeholder text'}
             className="w-full rounded-lg border border-[#E7E5E0] px-2.5 py-1.5 text-xs focus:border-[#1C1B18] focus:outline-none"
           />
         </div>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatUrlDisplay, normalizeUrl } from '../utils';
 import { coercePropertyValue, validatePropertyValue } from '../validation';
 import type { PropertySchema } from '../types/schema';
 
@@ -132,5 +133,33 @@ describe('coercePropertyValue', () => {
       config: { targetTypeId: 'type_person', allowMultiple: true },
     };
     expect(coercePropertyValue('hello', textProp, relProp)).toBeNull();
+  });
+
+  it('normalizes and validates url properties and rejects unsafe schemes', () => {
+    expect(normalizeUrl('capacities.io')).toBe('https://capacities.io/');
+    expect(normalizeUrl('http://localhost:5173/docs')).toBe('http://localhost:5173/docs');
+    expect(normalizeUrl('javascript:alert(1)')).toBeNull();
+    expect(normalizeUrl('not a url')).toBeNull();
+    expect(formatUrlDisplay('https://capacities.io/')).toBe('capacities.io');
+
+    const urlProp: PropertySchema<'url'> = {
+      id: 'p_url',
+      name: 'Website',
+      type: 'url',
+      config: {},
+    };
+    expect(validatePropertyValue('capacities.io', urlProp)).toEqual({
+      success: true,
+      value: 'https://capacities.io/',
+    });
+    expect(validatePropertyValue('', urlProp)).toEqual({
+      success: true,
+      value: null,
+    });
+    expect(validatePropertyValue('javascript:alert(1)', urlProp).success).toBe(false);
+    expect(coercePropertyValue('capacities.io', textProp, urlProp)).toBe(
+      'https://capacities.io/',
+    );
+    expect(coercePropertyValue('javascript:alert(1)', textProp, urlProp)).toBeNull();
   });
 });

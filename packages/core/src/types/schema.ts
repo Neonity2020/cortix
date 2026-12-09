@@ -8,6 +8,7 @@ export type OptionId = string;
 
 export type PropertyType =
   | 'text'
+  | 'url'
   | 'number'
   | 'date'
   | 'checkbox'
@@ -33,6 +34,7 @@ export interface SelectOption {
 
 export interface PropertyConfigMap {
   text: { placeholder?: string };
+  url: { placeholder?: string };
   number: { format?: 'integer' | 'decimal' | 'currency'; precision?: number };
   date: { includeTime?: boolean };
   checkbox: Record<string, never>;

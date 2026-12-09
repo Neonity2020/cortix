@@ -7,7 +7,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PropertyRenderer } from '@/components/properties/registry';
 import {
   PROPERTY_TYPE_META,
@@ -69,15 +69,29 @@ export function ObjectDetailContent({
   const [coverUrlDraft, setCoverUrlDraft] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  const loadedObjectIdRef = useRef<ObjectId | null>(null);
+  const titleFocusedRef = useRef(false);
+  const bodyFocusedRef = useRef(false);
+
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const isSameObject = loadedObjectIdRef.current === objectId;
+    if (!isSameObject) {
+      setLoading(true);
+    }
     void objectRepo.getObjectById(objectId).then((loaded) => {
       if (!active) return;
+      loadedObjectIdRef.current = objectId;
       setObj(loaded);
-      setTitleDraft(loaded?.title ?? '');
-      setBodyDraft(loaded?.plainBody ?? '');
-      setCoverUrlDraft(loaded?.coverImage ?? '');
+      if (!isSameObject || !titleFocusedRef.current) {
+        setTitleDraft(loaded?.title ?? '');
+      }
+      if (!isSameObject || !bodyFocusedRef.current) {
+        setBodyDraft(loaded?.plainBody ?? '');
+      }
+      if (!isSameObject) {
+        setCoverUrlDraft(loaded?.coverImage ?? '');
+      }
       setLoading(false);
     });
     return () => {
@@ -367,27 +381,31 @@ export function ObjectDetailContent({
               <input
                 type="text"
                 value={titleDraft}
+                onFocus={() => {
+                  titleFocusedRef.current = true;
+                }}
                 onChange={(e) => {
                   const next = e.target.value;
                   setTitleDraft(next);
                   debouncedSaveTitleAndBody(obj, next, bodyDraft);
                 }}
                 onBlur={() => {
-                  if (titleDraft !== obj.title) {
+                  titleFocusedRef.current = false;
+                  const normalizedTitle = titleDraft.trim() || 'Untitled';
+                  if (normalizedTitle !== obj.title) {
                     debouncedSaveTitleAndBody.cancel();
+                    const optimisticObj = { ...obj, title: normalizedTitle, plainBody: bodyDraft };
+                    setObj(optimisticObj);
+                    upsertSummary({
+                      id: obj.id,
+                      typeId: obj.typeId,
+                      title: normalizedTitle,
+                      icon: obj.icon,
+                    });
                     void objectRepo
-                      .updateObject(
-                        { ...obj, title: titleDraft.trim() || 'Untitled', plainBody: bodyDraft },
-                        schema,
-                      )
+                      .updateObject(optimisticObj, schema)
                       .then((saved) => {
                         setObj(saved);
-                        upsertSummary({
-                          id: saved.id,
-                          typeId: saved.typeId,
-                          title: saved.title,
-                          icon: saved.icon,
-                        });
                         bumpDataVersion();
                       });
                   }
@@ -489,6 +507,12 @@ export function ObjectDetailContent({
             {bodyMode === 'write' ? (
               <textarea
                 value={bodyDraft}
+                onFocus={() => {
+                  bodyFocusedRef.current = true;
+                }}
+                onBlur={() => {
+                  bodyFocusedRef.current = false;
+                }}
                 onChange={(e) => {
                   const next = e.target.value;
                   setBodyDraft(next);

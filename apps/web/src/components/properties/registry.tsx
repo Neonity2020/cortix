@@ -10,6 +10,7 @@ import { NumberCell } from './NumberCell';
 import { RelationCell } from './RelationCell';
 import { SelectCell } from './SelectCell';
 import { TextCell } from './TextCell';
+import { UrlCell } from './UrlCell';
 
 export interface PropertyRendererProps {
   typeId: ObjectTypeId;
@@ -35,6 +36,16 @@ export function PropertyRenderer({
       return (
         <TextCell
           property={property as PropertySchema<'text'>}
+          value={value}
+          mode={mode}
+          readOnly={readOnly}
+          onChange={onChange}
+        />
+      );
+    case 'url':
+      return (
+        <UrlCell
+          property={property as PropertySchema<'url'>}
           value={value}
           mode={mode}
           readOnly={readOnly}

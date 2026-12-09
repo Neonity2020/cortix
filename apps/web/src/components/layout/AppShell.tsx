@@ -55,16 +55,23 @@ export function AppShell() {
   }, [bootstrap]);
 
   useEffect(() => {
-    if (!initialized || orderedTypeIds.length === 0) return;
-    const fallback = typesById['type_book'] ? 'type_book' : orderedTypeIds[0];
+    if (!initialized) return;
+    const resolveFallback = () => {
+      const { orderedTypeIds: ids, typesById: byId } = useSchemaStore.getState();
+      if (ids.length === 0) return null;
+      return byId['type_book'] ? 'type_book' : ids[0];
+    };
+    const fallback = resolveFallback();
+    if (!fallback) return;
     syncFromUrl(fallback);
 
     const onPopState = () => {
-      syncFromUrl(fallback);
+      const nextFallback = resolveFallback();
+      if (nextFallback) syncFromUrl(nextFallback);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [initialized, orderedTypeIds, typesById, syncFromUrl]);
+  }, [initialized, syncFromUrl]);
 
   // If current collection typeId was deleted, fallback cleanly
   useEffect(() => {

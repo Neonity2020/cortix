@@ -31,6 +31,7 @@ const bookSchema: ObjectTypeSchema = {
     { id: 'prop_topics', name: 'Topics', type: 'multi_select', config: { options: [] } },
     { id: 'prop_fav', name: 'Favorite', type: 'checkbox', config: {} },
     { id: 'prop_notes', name: 'Notes', type: 'text', config: {} },
+    { id: 'prop_url', name: 'Website', type: 'url', config: {} },
     {
       id: 'prop_author',
       name: 'Author',
@@ -82,7 +83,7 @@ describe('buildObjectListQuery + SQLite execution', () => {
       'space_default',
       'type_book',
       'Old High Rated Reading',
-      JSON.stringify({ prop_status: 'opt_reading', prop_rating: 4.5, prop_pub: '2018-03-01', prop_topics: ['t1'] }),
+      JSON.stringify({ prop_status: 'opt_reading', prop_rating: 4.5, prop_pub: '2018-03-01', prop_topics: ['t1'], prop_url: 'https://capacities.io/' }),
       '',
       10,
       10,
@@ -92,7 +93,7 @@ describe('buildObjectListQuery + SQLite execution', () => {
       'space_default',
       'type_book',
       'New High Rated Reading',
-      JSON.stringify({ prop_status: 'opt_reading', prop_rating: 4.0, prop_pub: '2024-06-15', prop_topics: ['t2'] }),
+      JSON.stringify({ prop_status: 'opt_reading', prop_rating: 4.0, prop_pub: '2024-06-15', prop_topics: ['t2'], prop_url: 'https://alpha.example.com/' }),
       '',
       11,
       11,
@@ -140,6 +141,16 @@ describe('buildObjectListQuery + SQLite execution', () => {
     });
     const multiRows = db.prepare(multiQuery.sql).all(...multiQuery.params) as { id: string }[];
     expect(multiRows.map((r) => r.id)).toEqual(['b1']);
+
+    // Also verify url contains & sort
+    const urlQuery = buildObjectListQuery({
+      typeId: 'type_book',
+      schema: bookSchema,
+      filters: [{ id: 'f4', propertyId: 'prop_url', operator: 'contains', value: 'capacities' }],
+      sorts: [{ propertyId: 'prop_url', direction: 'asc' }],
+    });
+    const urlRows = db.prepare(urlQuery.sql).all(...urlQuery.params) as { id: string }[];
+    expect(urlRows.map((r) => r.id)).toEqual(['b1']);
   });
 
   it('handles 1,000 objects filtering and sorting cleanly under 50ms', () => {

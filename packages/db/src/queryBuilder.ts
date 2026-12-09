@@ -59,6 +59,7 @@ function buildFilterClause(
 
   switch (propSchema.type) {
     case 'text':
+    case 'url':
       return buildTextClause(extractExpr, operator, value, params);
     case 'number':
       return buildNumericClause(extractExpr, operator, value, params);
@@ -311,6 +312,7 @@ function buildSortExpr(rule: SortRule, schema: ObjectTypeSchema): string | null 
     case 'checkbox':
       return `COALESCE(${expr}, 0) ${dir}`;
     case 'text':
+    case 'url':
       return `${emptyLast}, LOWER(CAST(${expr} AS TEXT)) ${dir}`;
     case 'date':
     case 'select':
@@ -327,6 +329,7 @@ export function getOperatorsForPropertyType(
   switch (type) {
     case 'title':
     case 'text':
+    case 'url':
       return [
         { value: 'contains', label: 'Contains' },
         { value: 'not_contains', label: 'Does not contain' },

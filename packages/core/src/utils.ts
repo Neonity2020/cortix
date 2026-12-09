@@ -90,3 +90,37 @@ export function formatTimestamp(ts: number): string {
     return '';
   }
 }
+
+export function normalizeUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+
+  const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed);
+  if (hasScheme && !/^https?:\/\//i.test(trimmed)) {
+    return null;
+  }
+
+  const candidate = hasScheme ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    const host = parsed.hostname;
+    if (!host) return null;
+    const isLocalOrIp =
+      host === 'localhost' ||
+      host.startsWith('[') ||
+      /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+    if (!isLocalOrIp && (!host.includes('.') || host.startsWith('.') || host.endsWith('.'))) {
+      return null;
+    }
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
+export function formatUrlDisplay(url: string): string {
+  return url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+}

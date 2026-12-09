@@ -190,7 +190,17 @@ export function ObjectTableView({
   const [columnSizing, setColumnSizing] = useState<ColumnSizingState>(initialSizing);
 
   useEffect(() => {
-    setColumnSizing(initialSizing);
+    setColumnSizing((prev) => {
+      const prevKeys = Object.keys(prev);
+      const nextKeys = Object.keys(initialSizing);
+      if (
+        prevKeys.length === nextKeys.length &&
+        nextKeys.every((k) => prev[k] === initialSizing[k])
+      ) {
+        return prev;
+      }
+      return initialSizing;
+    });
   }, [initialSizing]);
 
   // Debounced persistence of columnState (visibility, order, widths)
