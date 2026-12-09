@@ -1,0 +1,149 @@
+import * as Popover from '@radix-ui/react-popover';
+import { format, isValid, parseISO } from 'date-fns';
+import { Calendar as CalendarIcon, X } from 'lucide-react';
+import { useState } from 'react';
+import { DayPicker } from 'react-day-picker';
+import { cn, formatDateValue } from '@/lib/utils';
+import type { PropertyConfigMap, PropertySchema } from '@/types/schema';
+import type { PropertyEditorProps } from './TextCell';
+
+export function DateCell({
+  property,
+  value,
+  mode,
+  readOnly,
+  onChange,
+}: PropertyEditorProps<PropertySchema<'date'>>) {
+  const [open, setOpen] = useState(false);
+  const includeTime = Boolean(
+    (property.config as PropertyConfigMap['date'])?.includeTime,
+  );
+  const strValue = typeof value === 'string' && value ? value : null;
+
+  const parsedDate = strValue
+    ? parseISO(strValue.length === 10 ? `${strValue}T00:00:00` : strValue)
+    : undefined;
+  const validSelected = parsedDate && isValid(parsedDate) ? parsedDate : undefined;
+
+  const [timeStr, setTimeStr] = useState(() => {
+    if (validSelected && strValue && strValue.includes('T')) {
+      return format(validSelected, 'HH:mm');
+    }
+    return '09:00';
+  });
+
+  const formatted = formatDateValue(strValue, includeTime);
+
+  const handleSelectDate = (date: Date | undefined) => {
+    if (!date) {
+      onChange(null);
+      setOpen(false);
+      return;
+    }
+    const dayIso = format(date, 'yyyy-MM-dd');
+    if (includeTime) {
+      onChange(`${dayIso}T${timeStr || '09:00'}`);
+    } else {
+      onChange(dayIso);
+      setOpen(false);
+    }
+  };
+
+  if (readOnly) {
+    return formatted ? (
+      <span className="inline-flex items-center gap-1 rounded-md bg-[#F2EFE9] px-1.5 py-0.5 text-[11px] font-medium text-[#4A4740]">
+        <CalendarIcon size={11} className="text-[#6E6A61]" />
+        {formatted}
+      </span>
+    ) : (
+      <span className="text-xs text-[#A8A296]">—</span>
+    );
+  }
+
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button
+          type="button"
+          className={cn(
+            'flex w-full items-center gap-1.5 truncate text-left transition',
+            mode === 'cell'
+              ? 'h-full rounded px-1.5 py-1 text-[13px] hover:bg-[#F2EFE9]/70'
+              : 'rounded-md px-2 py-1 text-sm hover:bg-[#F9F8F6]',
+            formatted ? 'text-[#1C1B18]' : 'text-[#A8A296]',
+          )}
+        >
+          {formatted ? (
+            <span className="inline-flex items-center gap-1 rounded-md bg-[#F2EFE9]/80 px-1.5 py-0.5 text-xs font-medium text-[#1C1B18]">
+              <CalendarIcon size={11} className="text-[#6E6A61]" />
+              {formatted}
+            </span>
+          ) : (
+            <span>{mode === 'field' ? 'Pick a date' : '—'}</span>
+          )}
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="start"
+          sideOffset={6}
+          className="z-50 rounded-xl border border-[#E7E5E0] bg-white p-3 shadow-xl"
+        >
+          <DayPicker
+            mode="single"
+            selected={validSelected}
+            onSelect={handleSelectDate}
+            defaultMonth={validSelected ?? new Date()}
+          />
+
+          {includeTime && (
+            <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#EFECE6] pt-2">
+              <span className="text-xs text-[#6E6A61]">Time</span>
+              <input
+                type="time"
+                value={timeStr}
+                onChange={(e) => {
+                  const nextTime = e.target.value;
+                  setTimeStr(nextTime);
+                  const baseDay = validSelected
+                    ? format(validSelected, 'yyyy-MM-dd')
+                    : format(new Date(), 'yyyy-MM-dd');
+                  onChange(`${baseDay}T${nextTime}`);
+                }}
+                className="rounded border border-[#E7E5E0] px-2 py-0.5 text-xs"
+              />
+            </div>
+          )}
+
+          <div className="mt-2 flex items-center justify-between border-t border-[#EFECE6] pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                const today = new Date();
+                const dayIso = format(today, 'yyyy-MM-dd');
+                onChange(includeTime ? `${dayIso}T${timeStr}` : dayIso);
+                setOpen(false);
+              }}
+              className="rounded px-2 py-1 text-xs font-medium text-[#1C1B18] hover:bg-[#F2EFE9]"
+            >
+              Today
+            </button>
+            {strValue && (
+              <button
+                type="button"
+                onClick={() => {
+                  onChange(null);
+                  setOpen(false);
+                }}
+                className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+              >
+                <X size={12} />
+                Clear
+              </button>
+            )}
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}

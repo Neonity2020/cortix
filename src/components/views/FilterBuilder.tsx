@@ -1,0 +1,365 @@
+import * as Popover from '@radix-ui/react-popover';
+import { Filter, Plus, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { getOperatorsForPropertyType } from '@/db/queryBuilder';
+import { objectRepo } from '@/db/repositories/objectRepo';
+import { cn, generateId } from '@/lib/utils';
+import { useSchemaStore } from '@/stores/useSchemaStore';
+import type {
+  ObjectSummary,
+  ObjectTypeSchema,
+  PropertyConfigMap,
+  PropertySchema,
+  PropertyType,
+  SelectOption,
+} from '@/types/schema';
+import type { FilterOperator, FilterRule, SystemPropertyKey } from '@/types/view';
+
+interface FilterBuilderProps {
+  schema: ObjectTypeSchema;
+  filters: FilterRule[];
+  conjunction: 'and' | 'or';
+  onChange: (filters: FilterRule[], conjunction: 'and' | 'or') => void;
+}
+
+function getPropertyKind(
+  propertyId: string,
+  schema: ObjectTypeSchema,
+): PropertyType | SystemPropertyKey {
+  if (propertyId === 'title' || propertyId === 'createdAt' || propertyId === 'updatedAt') {
+    return propertyId;
+  }
+  return schema.properties.find((p) => p.id === propertyId)?.type ?? 'text';
+}
+
+function RelationFilterValuePicker({
+  targetTypeId,
+  value,
+  onChange,
+}: {
+  targetTypeId: string;
+  value: string;
+  onChange: (val: string) => void;
+}) {
+  const [options, setOptions] = useState<ObjectSummary[]>([]);
+  useEffect(() => {
+    let active = true;
+    void objectRepo.searchByType(targetTypeId, '', 80).then((rows) => {
+      if (active) setOptions(rows);
+    });
+    return () => {
+      active = false;
+    };
+  }, [targetTypeId]);
+
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="h-7 min-w-[120px] flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+    >
+      <option value="">Select object...</option>
+      {options.map((o) => (
+        <option key={o.id} value={o.id}>
+          {o.title || 'Untitled'}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function FilterValueInput({
+  rule,
+  propSchema,
+  kind,
+  onChange,
+}: {
+  rule: FilterRule;
+  propSchema?: PropertySchema;
+  kind: PropertyType | SystemPropertyKey;
+  onChange: (nextVal: unknown) => void;
+}) {
+  if (rule.operator === 'is_empty' || rule.operator === 'is_not_empty') {
+    return null;
+  }
+
+  if (kind === 'checkbox') {
+    return (
+      <select
+        value={rule.value === true ? 'true' : 'false'}
+        onChange={(e) => onChange(e.target.value === 'true')}
+        className="h-7 min-w-[100px] flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+      >
+        <option value="true">Checked</option>
+        <option value="false">Unchecked</option>
+      </select>
+    );
+  }
+
+  if ((kind === 'select' || kind === 'multi_select') && propSchema) {
+    const options: SelectOption[] =
+      (propSchema.config as PropertyConfigMap['select'] | PropertyConfigMap['multi_select'])
+        ?.options ?? [];
+    return (
+      <select
+        value={typeof rule.value === 'string' ? rule.value : ''}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-7 min-w-[120px] flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+      >
+        <option value="">Select option...</option>
+        {options.map((opt) => (
+          <option key={opt.id} value={opt.id}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+    );
+  }
+
+  if (kind === 'relation' && propSchema) {
+    const targetTypeId =
+      (propSchema.config as PropertyConfigMap['relation'])?.targetTypeId ?? '';
+    return (
+      <RelationFilterValuePicker
+        targetTypeId={targetTypeId}
+        value={typeof rule.value === 'string' ? rule.value : ''}
+        onChange={onChange}
+      />
+    );
+  }
+
+  if (kind === 'number') {
+    return (
+      <input
+        type="number"
+        step="any"
+        value={rule.value === undefined || rule.value === null ? '' : String(rule.value)}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Value..."
+        className="h-7 w-24 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+      />
+    );
+  }
+
+  if (kind === 'date') {
+    return (
+      <input
+        type="date"
+        value={typeof rule.value === 'string' ? rule.value.slice(0, 10) : ''}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-7 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+      />
+    );
+  }
+
+  return (
+    <input
+      type="text"
+      value={typeof rule.value === 'string' ? rule.value : ''}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder="Value..."
+      className="h-7 min-w-[110px] flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+    />
+  );
+}
+
+export function FilterBuilder({
+  schema,
+  filters,
+  conjunction,
+  onChange,
+}: FilterBuilderProps) {
+  const [open, setOpen] = useState(false);
+  useSchemaStore((s) => s.typesById); // subscribe to option label updates
+
+  const addRule = () => {
+    const defaultProp = schema.properties[0]?.id ?? 'title';
+    const kind = getPropertyKind(defaultProp, schema);
+    const ops = getOperatorsForPropertyType(kind);
+    const newRule: FilterRule = {
+      id: generateId('flt'),
+      propertyId: defaultProp,
+      operator: ops[0]?.value ?? 'contains',
+      value: kind === 'checkbox' ? true : '',
+    };
+    onChange([...filters, newRule], conjunction);
+  };
+
+  const updateRule = (id: string, patch: Partial<FilterRule>) => {
+    onChange(
+      filters.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+      conjunction,
+    );
+  };
+
+  const removeRule = (id: string) => {
+    onChange(
+      filters.filter((r) => r.id !== id),
+      conjunction,
+    );
+  };
+
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button
+          type="button"
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition',
+            filters.length > 0
+              ? 'border-amber-300 bg-amber-50 text-amber-900'
+              : 'border-[#E7E5E0] bg-white text-[#4A4740] hover:bg-[#F9F8F6]',
+          )}
+        >
+          <Filter size={13} />
+          <span>Filter</span>
+          {filters.length > 0 && (
+            <span className="rounded-full bg-amber-200/80 px-1.5 text-[10px] font-semibold">
+              {filters.length}
+            </span>
+          )}
+        </button>
+      </Popover.Trigger>
+
+      <Popover.Portal>
+        <Popover.Content
+          align="start"
+          sideOffset={6}
+          className="z-50 w-[520px] max-w-[94vw] rounded-xl border border-[#E7E5E0] bg-white p-3.5 shadow-xl"
+        >
+          <div className="mb-2.5 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-[#1C1B18]">Filters</span>
+              {filters.length > 1 && (
+                <div className="inline-flex rounded-md border border-[#E7E5E0] bg-[#FAF9F7] p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => onChange(filters, 'and')}
+                    className={cn(
+                      'rounded px-2 py-0.5 font-medium transition',
+                      conjunction === 'and'
+                        ? 'bg-white text-[#1C1B18] shadow-2xs'
+                        : 'text-[#6E6A61]',
+                    )}
+                  >
+                    AND
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChange(filters, 'or')}
+                    className={cn(
+                      'rounded px-2 py-0.5 font-medium transition',
+                      conjunction === 'or'
+                        ? 'bg-white text-[#1C1B18] shadow-2xs'
+                        : 'text-[#6E6A61]',
+                    )}
+                  >
+                    OR
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {filters.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onChange([], conjunction)}
+                className="inline-flex items-center gap-1 text-[11px] text-[#6E6A61] hover:text-red-600"
+              >
+                <X size={12} />
+                Clear all
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            {filters.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-[#E7E5E0] py-4 text-center text-xs text-[#8C877C]">
+                No filters applied. Add a condition to narrow objects.
+              </div>
+            ) : (
+              filters.map((rule, index) => {
+                const kind = getPropertyKind(rule.propertyId, schema);
+                const propSchema = schema.properties.find((p) => p.id === rule.propertyId);
+                const operators = getOperatorsForPropertyType(kind);
+
+                return (
+                  <div key={rule.id} className="flex flex-wrap items-center gap-1.5">
+                    <span className="w-11 shrink-0 text-[11px] font-medium text-[#8C877C]">
+                      {index === 0 ? 'Where' : conjunction.toUpperCase()}
+                    </span>
+
+                    <select
+                      value={rule.propertyId}
+                      onChange={(e) => {
+                        const nextPropId = e.target.value;
+                        const nextKind = getPropertyKind(nextPropId, schema);
+                        const nextOps = getOperatorsForPropertyType(nextKind);
+                        updateRule(rule.id, {
+                          propertyId: nextPropId,
+                          operator: nextOps[0]?.value ?? 'eq',
+                          value: nextKind === 'checkbox' ? true : '',
+                        });
+                      }}
+                      className="h-7 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+                    >
+                      <option value="title">Title</option>
+                      {schema.properties.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                      <option value="createdAt">Created At</option>
+                      <option value="updatedAt">Updated At</option>
+                    </select>
+
+                    <select
+                      value={rule.operator}
+                      onChange={(e) =>
+                        updateRule(rule.id, {
+                          operator: e.target.value as FilterOperator,
+                        })
+                      }
+                      className="h-7 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+                    >
+                      {operators.map((op) => (
+                        <option key={op.value} value={op.value}>
+                          {op.label}
+                        </option>
+                      ))}
+                    </select>
+
+                    <FilterValueInput
+                      rule={rule}
+                      propSchema={propSchema}
+                      kind={kind}
+                      onChange={(val) => updateRule(rule.id, { value: val })}
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => removeRule(rule.id)}
+                      className="rounded p-1 text-[#8C877C] hover:bg-red-50 hover:text-red-600"
+                      aria-label="Remove filter"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={addRule}
+            className="mt-3 inline-flex items-center gap-1 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-2.5 py-1.5 text-xs font-medium text-[#1C1B18] hover:bg-[#EFECE6]"
+          >
+            <Plus size={13} />
+            <span>Add Filter</span>
+          </button>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
