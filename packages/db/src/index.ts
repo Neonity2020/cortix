@@ -1,0 +1,27 @@
+// @cortix/db — SQLite persistence engine for Cortix.
+// Runs wa-sqlite inside a Web Worker with OPFS → IndexedDB → Memory fallback.
+
+export { dbClient } from './client';
+export type {
+  DbWorkerRequest,
+  DbWorkerResponse,
+  PersistenceBackend,
+  SqlStatement,
+} from './client';
+
+export { SCHEMA_SQL } from './schemaSql';
+
+export { buildObjectListQuery, getOperatorsForPropertyType } from './queryBuilder';
+export type { BuildObjectQueryParams, BuiltSqlQuery } from './queryBuilder';
+
+export {
+  DEFAULT_SPACE_ID,
+  resetWorkspaceData,
+  runMigrationsAndSeed,
+  seedMockObjects,
+} from './migrations';
+
+export { objectRepo } from './repositories/objectRepo';
+export type { QueryObjectsParams } from './repositories/objectRepo';
+export { typeRepo } from './repositories/typeRepo';
+export { viewRepo } from './repositories/viewRepo';

@@ -2,6 +2,17 @@
 
 A local-first, object-oriented personal knowledge management (PKM) app inspired by Capacities (**"Everything is an Object"**).
 
+## Monorepo Structure
+
+```text
+cortix/
+├── apps/
+│   └── web/            # @cortix/web — Vite + React 19 UI, responsive views & Peek Stack
+└── packages/
+    ├── core/           # @cortix/core — domain types, Zod validation, pure utilities
+    └── db/             # @cortix/db — wa-sqlite Web Worker (OPFS / IndexedDB) & repos
+```
+
 ## Phase 1: Static Object Engine
 
 - **Dynamic Object Types (`ObjectTypeSchema`)**: Create, edit, reorder, and delete custom object types with icons (Lucide & Emoji), theme colors, and ordered property definitions.
@@ -11,6 +22,7 @@ A local-first, object-oriented personal knowledge management (PKM) app inspired 
 
 ## Tech Stack
 
+- pnpm Workspaces (`pnpm@12.28.0`)
 - Vite + React 19 + TypeScript 5 (`strict: true`)
 - Tailwind CSS v4 + Radix UI + Lucide Icons
 - `@tanstack/react-table` + `@tanstack/react-virtual`
@@ -19,8 +31,10 @@ A local-first, object-oriented personal knowledge management (PKM) app inspired 
 ## Development
 
 ```bash
-npm install
-npm run dev
-npm test
-npm run build
+pnpm install
+pnpm dev
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm preview
 ```
