@@ -11,7 +11,14 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { useState } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { seedMockObjects } from '@cortix/db';
 import { ObjectIcon } from '@/lib/icons';
@@ -19,8 +26,24 @@ import { cn } from '@/lib/cn';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 
+export const SIDEBAR_DEFAULT_WIDTH = 256;
+export const SIDEBAR_MIN_WIDTH = 200;
+export const SIDEBAR_MAX_WIDTH = 340;
+export const SIDEBAR_WIDTH_STORAGE_KEY = 'cortix:sidebar-width';
+
+export function clampSidebarWidth(width: number): number {
+  const viewportMax =
+    typeof window !== 'undefined'
+      ? Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, window.innerWidth - 320))
+      : SIDEBAR_MAX_WIDTH;
+  return Math.round(Math.min(viewportMax, Math.max(SIDEBAR_MIN_WIDTH, width)));
+}
+
 interface SidebarProps {
   collapsed: boolean;
+  width: number;
+  onWidthChange: (width: number) => void;
+  onWidthCommit: (width: number) => void;
   /** Mobile-only: whether the off-canvas drawer is revealed (<md viewport). */
   mobileOpen: boolean;
   /** Mobile-only: invoked after navigation / modal triggers so the drawer closes. */
@@ -30,6 +53,9 @@ interface SidebarProps {
 
 export function Sidebar({
   collapsed,
+  width,
+  onWidthChange,
+  onWidthCommit,
   mobileOpen,
   onMobileClose,
   onToggleCollapse,
@@ -51,6 +77,88 @@ export function Sidebar({
 
   const [seeding, setSeeding] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
+
+  const latestWidthRef = useRef(width);
+  latestWidthRef.current = width;
+
+  const cleanupDragRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      cleanupDragRef.current?.();
+    };
+  }, []);
+
+  const handleResizePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    cleanupDragRef.current?.();
+
+    const startX = e.clientX;
+    const startWidth = width;
+    latestWidthRef.current = startWidth;
+    setIsResizing(true);
+
+    const prevCursor = document.body.style.cursor;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      const next = clampSidebarWidth(startWidth + (moveEvent.clientX - startX));
+      latestWidthRef.current = next;
+      onWidthChange(next);
+    };
+
+    const finishDrag = () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', finishDrag);
+      window.removeEventListener('pointercancel', finishDrag);
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
+      cleanupDragRef.current = null;
+      setIsResizing(false);
+      onWidthCommit(latestWidthRef.current);
+    };
+
+    cleanupDragRef.current = () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', finishDrag);
+      window.removeEventListener('pointercancel', finishDrag);
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
+      cleanupDragRef.current = null;
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', finishDrag);
+  };
+
+  const handleResizeDoubleClick = () => {
+    const resetWidth = clampSidebarWidth(SIDEBAR_DEFAULT_WIDTH);
+    onWidthChange(resetWidth);
+    onWidthCommit(resetWidth);
+  };
+
+  const handleResizeKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    let next: number | null = null;
+    if (e.key === 'ArrowLeft') {
+      next = clampSidebarWidth(width - 16);
+    } else if (e.key === 'ArrowRight') {
+      next = clampSidebarWidth(width + 16);
+    } else if (e.key === 'Home') {
+      next = SIDEBAR_MIN_WIDTH;
+    } else if (e.key === 'End') {
+      next = clampSidebarWidth(SIDEBAR_MAX_WIDTH);
+    }
+    if (next !== null) {
+      e.preventDefault();
+      onWidthChange(next);
+      onWidthCommit(next);
+    }
+  };
 
   const activeTypeId = route.kind === 'collection' ? route.typeId : null;
 
@@ -144,22 +252,23 @@ export function Sidebar({
 
   return (
     <aside
+      style={{ '--sidebar-width': `${width}px` } as CSSProperties}
       className={cn(
-        'flex h-full w-64 shrink-0 flex-col border-r border-[#E7E5E0] bg-[#F9F8F6]',
+        'relative flex h-full w-64 shrink-0 flex-col border-r border-[#E7E5E0] bg-[#F9F8F6] md:w-[var(--sidebar-width)]',
         drawerClasses,
       )}
     >
       {/* Brand header */}
-      <div className="flex items-center justify-between px-3.5 py-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1C1B18] text-white shadow-xs">
+      <div className="flex items-center justify-between gap-2 px-3.5 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#1C1B18] text-white shadow-xs">
             <Hexagon size={15} className="text-amber-400" />
           </div>
-          <div>
-            <div className="text-sm font-semibold tracking-tight text-[#1C1B18]">
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold tracking-tight text-[#1C1B18]">
               Cortix
             </div>
-            <div className="text-[11px] leading-none text-[#6E6A61]">
+            <div className="truncate text-[11px] leading-none text-[#6E6A61]">
               Personal Object Space
             </div>
           </div>
@@ -284,9 +393,9 @@ export function Sidebar({
               type="button"
               className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs text-[#6E6A61] transition hover:bg-[#EFECE6] hover:text-[#1C1B18]"
             >
-              <span className="flex items-center gap-2">
-                <Database size={14} className="text-emerald-600" />
-                <span className="font-medium">SQLite · {backendName}</span>
+              <span className="flex min-w-0 items-center gap-2">
+                <Database size={14} className="shrink-0 text-emerald-600" />
+                <span className="truncate font-medium">SQLite · {backendName}</span>
               </span>
               <span className="rounded bg-[#EFECE6] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-[#4A4740]">
                 {lastQueryStats.durationMs.toFixed(1)} ms
@@ -354,6 +463,31 @@ export function Sidebar({
           bumpDataVersion();
         }}
       />
+
+      {/* Desktop drag-to-resize handle */}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize sidebar"
+        aria-valuemin={SIDEBAR_MIN_WIDTH}
+        aria-valuemax={SIDEBAR_MAX_WIDTH}
+        aria-valuenow={width}
+        tabIndex={0}
+        title="Drag to resize · Double-click to reset"
+        onPointerDown={handleResizePointerDown}
+        onDoubleClick={handleResizeDoubleClick}
+        onKeyDown={handleResizeKeyDown}
+        className="group/resize absolute inset-y-0 -right-1 z-30 w-2 cursor-col-resize touch-none select-none focus:outline-none max-md:hidden"
+      >
+        <div
+          className={cn(
+            'mx-auto h-full w-0.5 transition-colors',
+            isResizing
+              ? 'bg-amber-500'
+              : 'bg-transparent group-hover/resize:bg-amber-400 group-focus-visible/resize:bg-amber-500',
+          )}
+        />
+      </div>
     </aside>
   );
 }

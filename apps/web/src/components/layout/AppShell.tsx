@@ -1,12 +1,30 @@
 import { Menu } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ObjectDetailModal } from '@/components/object/ObjectDetailModal';
 import { ObjectDetailPage } from '@/components/object/ObjectDetailPage';
 import { ObjectTypeModal } from '@/components/schema/ObjectTypeModal';
 import { CollectionPage } from '@/components/views/CollectionPage';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
-import { Sidebar } from './Sidebar';
+import {
+  clampSidebarWidth,
+  SIDEBAR_DEFAULT_WIDTH,
+  SIDEBAR_WIDTH_STORAGE_KEY,
+  Sidebar,
+} from './Sidebar';
+
+function readStoredSidebarWidth(): number {
+  try {
+    const raw = window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY);
+    if (!raw) return SIDEBAR_DEFAULT_WIDTH;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed)
+      ? clampSidebarWidth(parsed)
+      : SIDEBAR_DEFAULT_WIDTH;
+  } catch {
+    return SIDEBAR_DEFAULT_WIDTH;
+  }
+}
 
 export function AppShell() {
   const initialized = useSchemaStore((s) => s.initialized);
@@ -20,7 +38,17 @@ export function AppShell() {
   const navigateToType = useWorkspaceStore((s) => s.navigateToType);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState<number>(readStoredSidebarWidth);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const handleCommitSidebarWidth = useCallback((nextWidth: number) => {
+    const clamped = clampSidebarWidth(nextWidth);
+    try {
+      window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(clamped));
+    } catch {
+      // Ignore storage quota/privacy errors
+    }
+  }, []);
 
   useEffect(() => {
     void bootstrap();
@@ -89,6 +117,9 @@ export function AppShell() {
 
       <Sidebar
         collapsed={sidebarCollapsed}
+        width={sidebarWidth}
+        onWidthChange={setSidebarWidth}
+        onWidthCommit={handleCommitSidebarWidth}
         mobileOpen={mobileNavOpen}
         onMobileClose={() => setMobileNavOpen(false)}
         onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
