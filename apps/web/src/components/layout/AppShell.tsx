@@ -1,11 +1,13 @@
-import { Menu } from 'lucide-react';
+import { Menu, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { AiAssistantDrawer } from '@/components/ai/AiAssistantDrawer';
 import { ObjectDetailModal } from '@/components/object/ObjectDetailModal';
 import { ObjectDetailPage } from '@/components/object/ObjectDetailPage';
 import { ObjectTypeModal } from '@/components/schema/ObjectTypeModal';
 import { SettingsModal } from '@/components/settings/SettingsModal';
 import { CollectionPage } from '@/components/views/CollectionPage';
 import { useI18n } from '@/lib/i18n';
+import { useAiStore } from '@/stores/useAiStore';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
@@ -41,6 +43,7 @@ export function AppShell() {
   const navigateToType = useWorkspaceStore((s) => s.navigateToType);
 
   const spaceName = useSettingsStore((s) => s.spaceName);
+  const toggleAiDrawer = useAiStore((s) => s.toggleDrawer);
   const { t } = useI18n();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -58,6 +61,9 @@ export function AppShell() {
         } else {
           openSettings();
         }
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        useAiStore.getState().toggleDrawer();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -106,12 +112,12 @@ export function AppShell() {
 
   if (initError) {
     return (
-      <div className="flex h-dvh items-center justify-center bg-[#F9F8F6] p-6">
-        <div className="max-w-md rounded-xl border border-red-200 bg-white p-6 shadow-sm">
-          <h1 className="text-base font-semibold text-red-700">
+      <div className="flex h-dvh items-center justify-center bg-[#F9F8F6] p-6 dark:bg-[#161513]">
+        <div className="max-w-md rounded-xl border border-red-200 bg-white p-6 shadow-sm dark:border-red-900/60 dark:bg-[#23221E]">
+          <h1 className="text-base font-semibold text-red-700 dark:text-red-400">
             {t('app.dbInitFailed')}
           </h1>
-          <p className="mt-2 text-sm text-[#6E6A61]">{initError}</p>
+          <p className="mt-2 text-sm text-[#6E6A61] dark:text-[#A39E93]">{initError}</p>
         </div>
       </div>
     );
@@ -119,10 +125,10 @@ export function AppShell() {
 
   if (!initialized) {
     return (
-      <div className="flex h-dvh items-center justify-center bg-[#F9F8F6]">
+      <div className="flex h-dvh items-center justify-center bg-[#F9F8F6] dark:bg-[#161513]">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#E7E5E0] border-t-[#1C1B18]" />
-          <p className="text-sm font-medium text-[#6E6A61]">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#E7E5E0] border-t-[#1C1B18] dark:border-[#312F2A] dark:border-t-[#F2F0EB]" />
+          <p className="text-sm font-medium text-[#6E6A61] dark:text-[#A39E93]">
             {t('app.startingEngine')}
           </p>
         </div>
@@ -131,20 +137,28 @@ export function AppShell() {
   }
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-white text-[#1C1B18] md:flex-row">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-white text-[#1C1B18] md:flex-row dark:bg-[#1C1B18] dark:text-[#F2F0EB]">
       {/* Mobile-only top bar: hamburger opens the navigation drawer */}
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-[#E7E5E0] bg-[#F9F8F6] px-3 md:hidden">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-[#E7E5E0] bg-[#F9F8F6] px-3 md:hidden dark:border-[#312F2A] dark:bg-[#161513]">
         <button
           type="button"
           onClick={() => setMobileNavOpen(true)}
           aria-label={t('app.openNavigation')}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#6E6A61] transition hover:bg-[#EFECE6] hover:text-[#1C1B18]"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#6E6A61] transition hover:bg-[#EFECE6] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:bg-[#2C2A25] dark:hover:text-[#F2F0EB]"
         >
           <Menu size={18} />
         </button>
-        <span className="truncate text-sm font-semibold tracking-tight">
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">
           {spaceName.trim() || 'Cortix'}
         </span>
+        <button
+          type="button"
+          onClick={toggleAiDrawer}
+          aria-label={t('sidebar.aiAssistant')}
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-amber-600 transition hover:bg-[#EFECE6] dark:text-amber-400 dark:hover:bg-[#2C2A25]"
+        >
+          <Sparkles size={16} />
+        </button>
       </div>
 
       <Sidebar
@@ -162,11 +176,11 @@ export function AppShell() {
           type="button"
           aria-label={t('app.closeNavigation')}
           onClick={() => setMobileNavOpen(false)}
-          className="fixed inset-0 z-40 bg-black/30 md:hidden"
+          className="fixed inset-0 z-40 bg-black/40 md:hidden"
         />
       )}
 
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-white">
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-white dark:bg-[#1C1B18]">
         {route.kind === 'collection' ? (
           <CollectionPage typeId={route.typeId} />
         ) : (
@@ -176,6 +190,7 @@ export function AppShell() {
 
       <ObjectDetailModal />
       <ObjectTypeModal />
+      <AiAssistantDrawer />
       <SettingsModal
         sidebarWidth={sidebarWidth}
         onSidebarWidthChange={setSidebarWidth}

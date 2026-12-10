@@ -103,7 +103,7 @@ export function SelectCell({
   const renderBadges = (interactiveRemove: boolean) => {
     if (selectedIds.length === 0) {
       return (
-        <span className="text-xs text-[#A8A296]">
+        <span className="text-xs text-[#A8A296] dark:text-[#6B675E]">
           {readOnly ? '—' : mode === 'field' ? t('cells.selectPrompt') : '—'}
         </span>
       );
@@ -144,7 +144,7 @@ export function SelectCell({
                       onChange(next.length > 0 ? next : []);
                     }
                   }}
-                  className="ml-0.5 rounded-full p-0.5 hover:bg-black/10"
+                  className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/15"
                   aria-label={t('cells.removeLabel', { label: opt.label })}
                 >
                   <X size={10} />
@@ -175,8 +175,8 @@ export function SelectCell({
           className={cn(
             'flex w-full items-center text-left transition',
             mode === 'cell'
-              ? 'min-h-[30px] rounded px-1.5 py-0.5 hover:bg-[#F2EFE9]/70'
-              : 'min-h-[32px] rounded-md px-2 py-1 hover:bg-[#F9F8F6]',
+              ? 'min-h-[30px] rounded px-1.5 py-0.5 hover:bg-[#F2EFE9]/70 dark:hover:bg-[#2C2A25]/70'
+              : 'min-h-[32px] rounded-md px-2 py-1 hover:bg-[#F9F8F6] dark:hover:bg-[#262420]',
           )}
         >
           {renderBadges(true)}
@@ -187,7 +187,7 @@ export function SelectCell({
         <Popover.Content
           align="start"
           sideOffset={4}
-          className="z-50 w-64 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-2 shadow-xl"
+          className="z-50 w-64 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-2 shadow-xl dark:border-[#312F2A] dark:bg-[#23221E]"
         >
           <input
             type="text"
@@ -201,7 +201,7 @@ export function SelectCell({
               }
             }}
             placeholder={t('cells.searchOrCreateOption')}
-            className="mb-1.5 w-full rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-2.5 py-1.5 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:bg-white focus:outline-none"
+            className="mb-1.5 w-full rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-2.5 py-1.5 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:bg-white focus:outline-none dark:border-[#312F2A] dark:bg-[#21201C] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB] dark:focus:bg-[#1C1B18]"
           />
 
           <div className="max-h-48 space-y-0.5 overflow-y-auto">
@@ -214,8 +214,8 @@ export function SelectCell({
                   type="button"
                   onClick={() => toggleOption(opt.id)}
                   className={cn(
-                    'flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-[#F2EFE9]',
-                    selected && 'bg-[#F9F8F6]',
+                    'flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-[#F2EFE9] dark:hover:bg-[#2C2A25]',
+                    selected && 'bg-[#F9F8F6] dark:bg-[#161513]',
                   )}
                 >
                   <span
@@ -229,7 +229,7 @@ export function SelectCell({
                     <span className={cn('h-1.5 w-1.5 rounded-full', style.dot)} />
                     {opt.label}
                   </span>
-                  {selected && <Check size={13} className="text-[#1C1B18]" />}
+                  {selected && <Check size={13} className="text-[#1C1B18] dark:text-[#F2F0EB]" />}
                 </button>
               );
             })}
@@ -239,7 +239,7 @@ export function SelectCell({
                 type="button"
                 disabled={creating}
                 onClick={() => void handleCreateOption()}
-                className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-[#1C1B18] hover:bg-amber-50"
+                className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-[#1C1B18] hover:bg-amber-50 dark:text-[#F2F0EB] dark:hover:bg-amber-950/40"
               >
                 <Plus size={13} className="text-amber-600" />
                 <span>{t('cells.createLabel', { label: query.trim() })}</span>
@@ -247,7 +247,7 @@ export function SelectCell({
             )}
 
             {filteredOptions.length === 0 && !query.trim() && (
-              <div className="px-2 py-3 text-center text-xs text-[#8C877C]">
+              <div className="px-2 py-3 text-center text-xs text-[#8C877C] dark:text-[#9E998E]">
                 {t('cells.emptyOptionsHint')}
               </div>
             )}
@@ -260,7 +260,7 @@ export function SelectCell({
                 onChange(null);
                 setOpen(false);
               }}
-              className="mt-1.5 w-full rounded-lg border-t border-[#EFECE6] px-2 py-1 text-left text-xs text-[#6E6A61] hover:bg-[#F9F8F6] hover:text-red-600"
+              className="mt-1.5 w-full rounded-lg border-t border-[#EFECE6] px-2 py-1 text-left text-xs text-[#6E6A61] hover:bg-[#F9F8F6] hover:text-red-600 dark:border-[#2A2824] dark:text-[#A39E93] dark:hover:bg-[#262420] dark:hover:text-red-400"
             >
               {t('cells.clearSelection')}
             </button>

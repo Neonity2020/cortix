@@ -15,15 +15,14 @@ import {
   PropertyConfigPopover,
 } from '@/components/schema/PropertyConfigPopover';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { MarkdownEditor } from '@/components/editor/MarkdownEditor';
 import { objectRepo } from '@cortix/db';
 import { EMOJI_PRESETS, ICON_NAMES, ObjectIcon } from '@/lib/icons';
-import { cn } from '@/lib/cn';
 import { useI18n } from '@/lib/i18n';
 import { debounce, extractUniqueNoteLinks, formatTimestamp } from '@cortix/core';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import type { ObjectId, PropertyId, PropertyValue, SpaceObject } from '@cortix/core';
-import { NoteBodyPreview } from './NoteBodyPreview';
 import { ReferencedBySection } from './ReferencedBySection';
 
 const COVER_PRESETS = [
@@ -69,7 +68,6 @@ export function ObjectDetailContent({
   const [loading, setLoading] = useState(true);
   const [titleDraft, setTitleDraft] = useState('');
   const [bodyDraft, setBodyDraft] = useState('');
-  const [bodyMode, setBodyMode] = useState<'write' | 'preview'>('write');
   const [coverUrlDraft, setCoverUrlDraft] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -126,11 +124,11 @@ export function ObjectDetailContent({
     [schema, upsertSummary, bumpDataVersion],
   );
 
-  useEffect(() => () => debouncedSaveTitleAndBody.cancel(), [debouncedSaveTitleAndBody]);
+  useEffect(() => () => debouncedSaveTitleAndBody.flush(), [debouncedSaveTitleAndBody]);
 
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center text-sm text-[#8C877C]">
+      <div className="flex h-64 items-center justify-center text-sm text-[#8C877C] dark:text-[#9E998E]">
         {t('detail.loadingObject')}
       </div>
     );
@@ -138,13 +136,13 @@ export function ObjectDetailContent({
 
   if (!obj || !schema) {
     return (
-      <div className="flex h-64 flex-col items-center justify-center gap-2 text-sm text-[#6E6A61]">
+      <div className="flex h-64 flex-col items-center justify-center gap-2 text-sm text-[#6E6A61] dark:text-[#A39E93]">
         <p>{t('detail.objectNotFound')}</p>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-[#E7E5E0] px-3 py-1 text-xs"
+            className="rounded-lg border border-[#E7E5E0] px-3 py-1 text-xs dark:border-[#3A3731] dark:text-[#F2F0EB]"
           >
             {t('common.close')}
           </button>
@@ -199,15 +197,15 @@ export function ObjectDetailContent({
   };
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-white">
+    <div className="flex h-full flex-col overflow-hidden bg-white dark:bg-[#1C1B18]">
       {/* Top Action Bar */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#EFECE6] px-5 py-3">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#EFECE6] px-5 py-3 dark:border-[#2A2824]">
         <div className="flex min-w-0 items-center gap-2">
           {canGoBack && onBack && (
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-1 text-xs font-medium text-[#1C1B18] transition hover:bg-[#EFECE6]"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-1 text-xs font-medium text-[#1C1B18] transition hover:bg-[#EFECE6] dark:border-[#35332D] dark:bg-[#23221E] dark:text-[#F2F0EB] dark:hover:bg-[#2E2C27]"
             >
               <ArrowLeft size={13} />
               <span>{t('detail.backCount', { count: backStackDepth - 1 })}</span>
@@ -217,7 +215,7 @@ export function ObjectDetailContent({
           <button
             type="button"
             onClick={() => navigateToType(schema.id)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E5E0] bg-[#FAF9F7] px-2.5 py-1 text-xs font-medium text-[#1C1B18] transition hover:bg-[#EFECE6]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E5E0] bg-[#FAF9F7] px-2.5 py-1 text-xs font-medium text-[#1C1B18] transition hover:bg-[#EFECE6] dark:border-[#35332D] dark:bg-[#23221E] dark:text-[#F2F0EB] dark:hover:bg-[#2E2C27]"
           >
             <ObjectIcon icon={schema.icon} color={schema.color} size={13} />
             <span>{schema.name}</span>
@@ -229,7 +227,7 @@ export function ObjectDetailContent({
             <Popover.Trigger asChild>
               <button
                 type="button"
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-[#6E6A61] hover:bg-[#F2EFE9] hover:text-[#1C1B18]"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-[#6E6A61] hover:bg-[#F2EFE9] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:bg-[#2C2A25] dark:hover:text-[#F2F0EB]"
                 title={t('detail.setCoverTitle')}
               >
                 <ImageIcon size={14} />
@@ -240,9 +238,9 @@ export function ObjectDetailContent({
               <Popover.Content
                 align="end"
                 sideOffset={6}
-                className="z-[60] w-64 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-3 shadow-xl"
+                className="z-[60] w-64 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-3 shadow-xl dark:border-[#312F2A] dark:bg-[#23221E]"
               >
-                <div className="mb-2 text-xs font-semibold text-[#1C1B18]">
+                <div className="mb-2 text-xs font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
                   {t('detail.cardCover')}
                 </div>
                 <div className="mb-2 grid grid-cols-4 gap-1.5">
@@ -251,7 +249,7 @@ export function ObjectDetailContent({
                       key={grad}
                       type="button"
                       onClick={() => void handleCoverChange(grad)}
-                      className="h-7 rounded-md border border-[#E7E5E0]"
+                      className="h-7 rounded-md border border-[#E7E5E0] dark:border-[#3A3731]"
                       style={{ background: grad }}
                       title={t('detail.applyGradient')}
                     />
@@ -263,12 +261,12 @@ export function ObjectDetailContent({
                     value={coverUrlDraft}
                     onChange={(e) => setCoverUrlDraft(e.target.value)}
                     placeholder={t('detail.coverUrlPlaceholder')}
-                    className="min-w-0 flex-1 rounded-md border border-[#E7E5E0] px-2 py-1 text-xs focus:border-[#1C1B18] focus:outline-none"
+                    className="min-w-0 flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 py-1 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#3A3731] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
                   />
                   <button
                     type="button"
                     onClick={() => void handleCoverChange(coverUrlDraft.trim() || undefined)}
-                    className="rounded-md bg-[#1C1B18] px-2 py-1 text-xs font-medium text-white"
+                    className="rounded-md bg-[#1C1B18] px-2 py-1 text-xs font-medium text-white dark:bg-[#F2F0EB] dark:text-[#1C1B18]"
                   >
                     {t('common.set')}
                   </button>
@@ -277,7 +275,7 @@ export function ObjectDetailContent({
                   <button
                     type="button"
                     onClick={() => void handleCoverChange(undefined)}
-                    className="mt-2 w-full rounded-md py-1 text-xs text-red-600 hover:bg-red-50"
+                    className="mt-2 w-full rounded-md py-1 text-xs text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
                   >
                     {t('detail.removeCover')}
                   </button>
@@ -290,7 +288,7 @@ export function ObjectDetailContent({
             <button
               type="button"
               onClick={onExpand}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-[#6E6A61] hover:bg-[#F2EFE9] hover:text-[#1C1B18]"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-[#6E6A61] hover:bg-[#F2EFE9] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:bg-[#2C2A25] dark:hover:text-[#F2F0EB]"
               title={t('detail.expandFullPage')}
             >
               <Maximize2 size={14} />
@@ -301,7 +299,7 @@ export function ObjectDetailContent({
           <button
             type="button"
             onClick={() => setConfirmDelete(true)}
-            className="rounded-lg p-1.5 text-[#8C877C] hover:bg-red-50 hover:text-red-600"
+            className="rounded-lg p-1.5 text-[#8C877C] hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
             title={t('detail.deleteObject')}
           >
             <Trash2 size={14} />
@@ -311,7 +309,7 @@ export function ObjectDetailContent({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg p-1.5 text-[#6E6A61] hover:bg-[#F2EFE9] hover:text-[#1C1B18]"
+              className="rounded-lg p-1.5 text-[#6E6A61] hover:bg-[#F2EFE9] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:bg-[#2C2A25] dark:hover:text-[#F2F0EB]"
               aria-label={t('detail.closeModalAria')}
             >
               <X size={16} />
@@ -340,7 +338,7 @@ export function ObjectDetailContent({
               <Popover.Trigger asChild>
                 <button
                   type="button"
-                  className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] transition hover:bg-[#EFECE6]"
+                  className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] transition hover:bg-[#EFECE6] dark:border-[#312F2A] dark:bg-[#23221E] dark:hover:bg-[#2E2C27]"
                   title={t('detail.changeIcon')}
                 >
                   <ObjectIcon
@@ -354,7 +352,7 @@ export function ObjectDetailContent({
                 <Popover.Content
                   align="start"
                   sideOffset={6}
-                  className="z-[60] w-64 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-2.5 shadow-xl"
+                  className="z-[60] w-64 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-2.5 shadow-xl dark:border-[#312F2A] dark:bg-[#23221E]"
                 >
                   <div className="flex flex-wrap gap-1">
                     {EMOJI_PRESETS.map((em) => (
@@ -362,7 +360,7 @@ export function ObjectDetailContent({
                         key={em}
                         type="button"
                         onClick={() => void handleIconChange(em)}
-                        className="flex h-7 w-7 items-center justify-center rounded hover:bg-[#F2EFE9]"
+                        className="flex h-7 w-7 items-center justify-center rounded hover:bg-[#F2EFE9] dark:hover:bg-[#2E2C27]"
                       >
                         {em}
                       </button>
@@ -372,7 +370,7 @@ export function ObjectDetailContent({
                         key={name}
                         type="button"
                         onClick={() => void handleIconChange(name)}
-                        className="flex h-7 w-7 items-center justify-center rounded hover:bg-[#F2EFE9]"
+                        className="flex h-7 w-7 items-center justify-center rounded hover:bg-[#F2EFE9] dark:hover:bg-[#2E2C27]"
                       >
                         <ObjectIcon icon={name} color={schema.color} size={15} />
                       </button>
@@ -416,9 +414,9 @@ export function ObjectDetailContent({
                   }
                 }}
                 placeholder={t('common.untitled')}
-                className="w-full border-0 bg-transparent text-2xl font-bold tracking-tight text-[#1C1B18] placeholder:text-[#C9C3B8] focus:outline-none"
+                className="w-full border-0 bg-transparent text-2xl font-bold tracking-tight text-[#1C1B18] placeholder:text-[#C9C3B8] focus:outline-none dark:text-[#F2F0EB] dark:placeholder:text-[#57544D]"
               />
-              <div className="mt-1 text-[11px] text-[#9E998E]">
+              <div className="mt-1 text-[11px] text-[#9E998E] dark:text-[#7D786E]">
                 {t('detail.createdUpdated', {
                   created: formatTimestamp(obj.createdAt),
                   updated: formatTimestamp(obj.updatedAt),
@@ -428,8 +426,8 @@ export function ObjectDetailContent({
           </div>
 
           {/* Properties Panel */}
-          <section className="rounded-xl border border-[#E7E5E0] bg-white">
-            <div className="divide-y divide-[#F2EFE9]">
+          <section className="rounded-xl border border-[#E7E5E0] bg-white dark:border-[#312F2A] dark:bg-[#21201C]">
+            <div className="divide-y divide-[#F2EFE9] dark:divide-[#2A2824]">
               {schema.properties.map((prop) => {
                 const meta = PROPERTY_TYPE_META[prop.type];
                 const Icon = meta.icon;
@@ -438,8 +436,8 @@ export function ObjectDetailContent({
                     key={prop.id}
                     className="grid max-md:grid-cols-[110px_1fr] md:grid-cols-[150px_1fr] items-center gap-3 px-3.5 py-2"
                   >
-                    <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-[#6E6A61]">
-                      <Icon size={13} className="shrink-0 text-[#8C877C]" />
+                    <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-[#6E6A61] dark:text-[#A39E93]">
+                      <Icon size={13} className="shrink-0 text-[#8C877C] dark:text-[#7D786E]" />
                       <span className="truncate">{prop.name}</span>
                     </div>
                     <div className="min-w-0">
@@ -457,7 +455,7 @@ export function ObjectDetailContent({
               })}
             </div>
 
-            <div className="border-t border-[#F2EFE9] px-3 py-2">
+            <div className="border-t border-[#F2EFE9] px-3 py-2 dark:border-[#2A2824]">
               <PropertyConfigPopover
                 currentTypeId={schema.id}
                 align="start"
@@ -468,7 +466,7 @@ export function ObjectDetailContent({
                 trigger={
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-[#6E6A61] transition hover:bg-[#F2EFE9] hover:text-[#1C1B18]"
+                    className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-[#6E6A61] transition hover:bg-[#F2EFE9] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:bg-[#2C2A25] dark:hover:text-[#F2F0EB]"
                   >
                     <Plus size={13} />
                     <span>{t('detail.addProperty')}</span>
@@ -481,82 +479,41 @@ export function ObjectDetailContent({
           {/* Referenced By (Reverse Relations) */}
           <ReferencedBySection objectId={obj.id} onOpenObject={onOpenObject} />
 
-          {/* Body Placeholder */}
+          {/* WYSIWYG Markdown Notes Editor */}
           <section className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wide text-[#6E6A61] uppercase">
-                {t('detail.notes')}
-              </span>
-              <div className="inline-flex rounded-md border border-[#E7E5E0] bg-[#FAF9F7] p-0.5 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => setBodyMode('write')}
-                  className={cn(
-                    'rounded px-2 py-0.5 font-medium',
-                    bodyMode === 'write' ? 'bg-white text-[#1C1B18]' : 'text-[#6E6A61]',
-                  )}
-                >
-                  {t('detail.write')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBodyMode('preview')}
-                  className={cn(
-                    'rounded px-2 py-0.5 font-medium',
-                    bodyMode === 'preview' ? 'bg-white text-[#1C1B18]' : 'text-[#6E6A61]',
-                  )}
-                >
-                  {t('detail.preview')}
-                </button>
-              </div>
-            </div>
+            <MarkdownEditor
+              value={bodyDraft}
+              onFocus={() => {
+                bodyFocusedRef.current = true;
+              }}
+              onBlur={() => {
+                bodyFocusedRef.current = false;
+                debouncedSaveTitleAndBody.flush();
+              }}
+              onChange={(next) => {
+                setBodyDraft(next);
+                debouncedSaveTitleAndBody(obj, titleDraft, next);
+              }}
+            />
 
-            {bodyMode === 'write' ? (
-              <div className="space-y-2">
-                <textarea
-                  value={bodyDraft}
-                  onFocus={() => {
-                    bodyFocusedRef.current = true;
-                  }}
-                  onBlur={() => {
-                    bodyFocusedRef.current = false;
-                  }}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setBodyDraft(next);
-                    debouncedSaveTitleAndBody(obj, titleDraft, next);
-                  }}
-                  rows={8}
-                  placeholder={t('detail.notesPlaceholder')}
-                  className="min-h-[180px] w-full resize-y rounded-xl border border-[#E7E5E0] bg-[#FAF9F7]/40 p-3.5 text-sm leading-relaxed text-[#1C1B18] placeholder:text-[#A8A296] focus:border-[#1C1B18] focus:bg-white focus:outline-none"
-                />
-                {detectedLinks.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] px-3 py-2">
-                    <span className="text-[11px] font-medium text-[#6E6A61]">
-                      {t('detail.detectedLinks', { count: detectedLinks.length })}
-                    </span>
-                    {detectedLinks.map((link) => (
-                      <a
-                        key={link.href}
-                        href={link.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex max-w-full items-center gap-1 rounded-full border border-sky-200 bg-white px-2.5 py-0.5 text-xs font-medium text-sky-700 transition hover:border-sky-300 hover:bg-sky-50"
-                        title={link.href}
-                      >
-                        <span className="max-w-[220px] truncate">{link.label}</span>
-                        <ExternalLink size={11} className="shrink-0" />
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="min-h-[180px] rounded-xl border border-[#E7E5E0] bg-white p-4 text-sm leading-relaxed text-[#1C1B18]">
-                <NoteBodyPreview
-                  text={bodyDraft}
-                  emptyLabel={t('detail.nothingWritten')}
-                />
+            {detectedLinks.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] px-3 py-2 dark:border-[#312F2A] dark:bg-[#21201C]">
+                <span className="text-[11px] font-medium text-[#6E6A61] dark:text-[#A39E93]">
+                  {t('detail.detectedLinks', { count: detectedLinks.length })}
+                </span>
+                {detectedLinks.map((link) => (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex max-w-full items-center gap-1 rounded-full border border-sky-200 bg-white px-2.5 py-0.5 text-xs font-medium text-sky-700 transition hover:border-sky-300 hover:bg-sky-50 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300 dark:hover:border-sky-700 dark:hover:bg-sky-950/70"
+                    title={link.href}
+                  >
+                    <span className="max-w-[220px] truncate">{link.label}</span>
+                    <ExternalLink size={11} className="shrink-0" />
+                  </a>
+                ))}
               </div>
             )}
           </section>

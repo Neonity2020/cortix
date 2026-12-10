@@ -2,29 +2,47 @@ import * as Dialog from '@radix-ui/react-dialog';
 import {
   Database,
   Download,
+  FolderOpen,
   Globe,
   Hexagon,
   Info,
   Layers,
+  Monitor,
+  Moon,
   Plus,
   RotateCcw,
   Settings,
+  ShieldCheck,
   Sliders,
+  Sun,
   X,
   Zap,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   SIDEBAR_DEFAULT_WIDTH,
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
 } from '@/components/layout/Sidebar';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import {
+  clearCustomAttachmentsDirectory,
+  getAttachmentStorageStatus,
+  getAttachmentStorageVersion,
+  pickCustomAttachmentsDirectory,
+  requestCustomDirectoryPermission,
+  subscribeAttachmentStorage,
+  type AttachmentStorageStatus,
+} from '@/lib/attachments';
 import { cn } from '@/lib/cn';
 import { useI18n } from '@/lib/i18n';
 import { ObjectIcon } from '@/lib/icons';
 import { useSchemaStore } from '@/stores/useSchemaStore';
-import { useSettingsStore, type SettingsTab } from '@/stores/useSettingsStore';
+import {
+  useSettingsStore,
+  type SettingsTab,
+  type ThemeMode,
+} from '@/stores/useSettingsStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import { exportWorkspaceSnapshot, seedMockObjects } from '@cortix/db';
 
@@ -41,6 +59,19 @@ const TABS: {
   { id: 'types', labelKey: 'settings.tabs.types', icon: Layers },
   { id: 'data', labelKey: 'settings.tabs.data', icon: Database },
   { id: 'about', labelKey: 'settings.tabs.about', icon: Info },
+];
+
+const THEME_OPTIONS: {
+  id: ThemeMode;
+  labelKey:
+    | 'settings.general.themeLight'
+    | 'settings.general.themeDark'
+    | 'settings.general.themeSystem';
+  icon: typeof Sun;
+}[] = [
+  { id: 'light', labelKey: 'settings.general.themeLight', icon: Sun },
+  { id: 'dark', labelKey: 'settings.general.themeDark', icon: Moon },
+  { id: 'system', labelKey: 'settings.general.themeSystem', icon: Monitor },
 ];
 
 interface SettingsModalProps {
@@ -61,11 +92,13 @@ export function SettingsModal({
   const spaceName = useSettingsStore((s) => s.spaceName);
   const spaceSubtitle = useSettingsStore((s) => s.spaceSubtitle);
   const showQueryStats = useSettingsStore((s) => s.showQueryStats);
+  const theme = useSettingsStore((s) => s.theme);
   const closeSettings = useSettingsStore((s) => s.closeSettings);
   const setActiveTab = useSettingsStore((s) => s.setActiveTab);
   const setSpaceName = useSettingsStore((s) => s.setSpaceName);
   const setSpaceSubtitle = useSettingsStore((s) => s.setSpaceSubtitle);
   const setShowQueryStats = useSettingsStore((s) => s.setShowQueryStats);
+  const setTheme = useSettingsStore((s) => s.setTheme);
   const resetSettings = useSettingsStore((s) => s.resetSettings);
 
   const typesById = useSchemaStore((s) => s.typesById);
@@ -83,6 +116,12 @@ export function SettingsModal({
   const bumpDataVersion = useWorkspaceStore((s) => s.bumpDataVersion);
   const lastQueryStats = useWorkspaceStore((s) => s.lastQueryStats);
 
+  const attachmentStorageVersion = useSyncExternalStore(
+    subscribeAttachmentStorage,
+    getAttachmentStorageVersion,
+    getAttachmentStorageVersion,
+  );
+
   const currentTypeId =
     route.kind === 'collection' && typesById[route.typeId]
       ? route.typeId
@@ -96,6 +135,9 @@ export function SettingsModal({
     objects: number;
   } | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [attachmentStatus, setAttachmentStatus] =
+    useState<AttachmentStorageStatus | null>(null);
+  const [pickingFolder, setPickingFolder] = useState(false);
 
   useEffect(() => {
     if (settingsOpen && currentTypeId) {
@@ -104,7 +146,42 @@ export function SettingsModal({
     }
   }, [settingsOpen, currentTypeId, typesById]);
 
+  useEffect(() => {
+    if (!settingsOpen) return;
+    let active = true;
+    void getAttachmentStorageStatus().then((status) => {
+      if (active) setAttachmentStatus(status);
+    });
+    return () => {
+      active = false;
+    };
+  }, [settingsOpen, activeTab, attachmentStorageVersion]);
+
   const totalObjects = Object.values(countsByTypeId).reduce((acc, n) => acc + n, 0);
+
+  const handleChooseAttachmentsFolder = async () => {
+    if (pickingFolder) return;
+    setPickingFolder(true);
+    try {
+      const next = await pickCustomAttachmentsDirectory();
+      if (next) setAttachmentStatus(next);
+    } catch {
+      // Ignore picker cancel/errors
+    } finally {
+      setPickingFolder(false);
+    }
+  };
+
+  const handleAuthorizeFolder = async () => {
+    await requestCustomDirectoryPermission();
+    const next = await getAttachmentStorageStatus();
+    setAttachmentStatus(next);
+  };
+
+  const handleClearCustomFolder = async () => {
+    const next = await clearCustomAttachmentsDirectory();
+    setAttachmentStatus(next);
+  };
 
   const handleExportJson = async () => {
     if (exporting) return;
@@ -149,6 +226,20 @@ export function SettingsModal({
     }
   };
 
+  const attachmentBackendLabel = (() => {
+    if (!attachmentStatus) return '';
+    switch (attachmentStatus.activeBackend) {
+      case 'custom-folder':
+        return t('settings.data.attachmentsBackendCustom');
+      case 'user-dir':
+        return t('settings.data.attachmentsBackendUserDir');
+      case 'opfs':
+        return t('settings.data.attachmentsBackendOpfs');
+      case 'indexeddb':
+        return t('settings.data.attachmentsBackendIdb');
+    }
+  })();
+
   return (
     <Dialog.Root
       open={settingsOpen}
@@ -157,19 +248,19 @@ export function SettingsModal({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[1px]" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex h-[80dvh] max-h-[640px] w-[94vw] max-w-3xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-[#E7E5E0] bg-white shadow-2xl focus:outline-none max-md:inset-0 max-md:h-auto max-md:max-h-none max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:border-0">
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[1px] dark:bg-black/60" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex h-[80dvh] max-h-[640px] w-[94vw] max-w-3xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-[#E7E5E0] bg-white shadow-2xl focus:outline-none max-md:inset-0 max-md:h-auto max-md:max-h-none max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:border-0 dark:border-[#312F2A] dark:bg-[#1E1D1A]">
           {/* Header */}
-          <div className="flex shrink-0 items-center justify-between border-b border-[#E7E5E0] px-4 py-3.5 md:px-6">
+          <div className="flex shrink-0 items-center justify-between border-b border-[#E7E5E0] px-4 py-3.5 md:px-6 dark:border-[#2E2C27]">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F2EFE9] text-[#1C1B18]">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F2EFE9] text-[#1C1B18] dark:bg-[#2C2A25] dark:text-[#F2F0EB]">
                 <Settings size={16} />
               </div>
               <div>
-                <Dialog.Title className="text-base font-semibold text-[#1C1B18]">
+                <Dialog.Title className="text-base font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
                   {t('settings.title')}
                 </Dialog.Title>
-                <Dialog.Description className="text-xs text-[#6E6A61]">
+                <Dialog.Description className="text-xs text-[#6E6A61] dark:text-[#A39E93]">
                   {t('settings.description')}
                 </Dialog.Description>
               </div>
@@ -179,7 +270,7 @@ export function SettingsModal({
               <button
                 type="button"
                 aria-label={t('settings.closeAria')}
-                className="rounded-lg p-1.5 text-[#6E6A61] hover:bg-[#F2EFE9] hover:text-[#1C1B18]"
+                className="rounded-lg p-1.5 text-[#6E6A61] hover:bg-[#F2EFE9] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:bg-[#2C2A25] dark:hover:text-[#F2F0EB]"
               >
                 <X size={18} />
               </button>
@@ -191,7 +282,7 @@ export function SettingsModal({
             <nav
               role="tablist"
               aria-label={t('settings.sectionsAria')}
-              className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#E7E5E0] bg-[#FAF9F7] p-2 md:w-52 md:flex-col md:border-r md:border-b-0 md:p-3"
+              className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#E7E5E0] bg-[#FAF9F7] p-2 md:w-52 md:flex-col md:border-r md:border-b-0 md:p-3 dark:border-[#2E2C27] dark:bg-[#161513]"
             >
               {TABS.map((tab) => {
                 const Icon = tab.icon;
@@ -206,8 +297,8 @@ export function SettingsModal({
                     className={cn(
                       'flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition md:w-full',
                       active
-                        ? 'bg-white text-[#1C1B18] shadow-xs ring-1 ring-[#E7E5E0]'
-                        : 'text-[#6E6A61] hover:bg-[#EFECE6]/70 hover:text-[#1C1B18]',
+                        ? 'bg-white text-[#1C1B18] shadow-xs ring-1 ring-[#E7E5E0] dark:bg-[#262420] dark:text-[#F2F0EB] dark:ring-[#3A3731]'
+                        : 'text-[#6E6A61] hover:bg-[#EFECE6]/70 hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:bg-[#23221E] dark:hover:text-[#F2F0EB]',
                     )}
                   >
                     <Icon size={14} className="shrink-0" />
@@ -220,15 +311,65 @@ export function SettingsModal({
             <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
               {activeTab === 'general' && (
                 <div className="space-y-5">
-                  {/* Language Switcher */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E5E0] bg-white p-4">
+                  {/* Appearance / Theme Switcher */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E5E0] bg-white p-4 dark:border-[#312F2A] dark:bg-[#23221E]">
                     <div className="flex items-start gap-2.5">
-                      <Globe size={16} className="mt-0.5 shrink-0 text-[#6E6A61]" />
+                      <Moon
+                        size={16}
+                        className="mt-0.5 shrink-0 text-[#6E6A61] dark:text-[#A39E93]"
+                      />
                       <div>
-                        <div className="text-xs font-semibold text-[#1C1B18]">
+                        <div className="text-xs font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
+                          {t('settings.general.themeTitle')}
+                        </div>
+                        <div className="text-[11px] text-[#6E6A61] dark:text-[#A39E93]">
+                          {t('settings.general.themeDesc')}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      role="radiogroup"
+                      aria-label={t('settings.general.themeTitle')}
+                      className="inline-flex rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] p-0.5 dark:border-[#35332D] dark:bg-[#161513]"
+                    >
+                      {THEME_OPTIONS.map((opt) => {
+                        const Icon = opt.icon;
+                        const selected = theme === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            onClick={() => setTheme(opt.id)}
+                            className={cn(
+                              'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition',
+                              selected
+                                ? 'bg-white text-[#1C1B18] shadow-2xs dark:bg-[#2E2C27] dark:text-[#F2F0EB]'
+                                : 'text-[#6E6A61] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:text-[#F2F0EB]',
+                            )}
+                          >
+                            <Icon size={12} />
+                            <span>{t(opt.labelKey)}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Language Switcher */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E5E0] bg-white p-4 dark:border-[#312F2A] dark:bg-[#23221E]">
+                    <div className="flex items-start gap-2.5">
+                      <Globe
+                        size={16}
+                        className="mt-0.5 shrink-0 text-[#6E6A61] dark:text-[#A39E93]"
+                      />
+                      <div>
+                        <div className="text-xs font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
                           {t('settings.general.languageTitle')}
                         </div>
-                        <div className="text-[11px] text-[#6E6A61]">
+                        <div className="text-[11px] text-[#6E6A61] dark:text-[#A39E93]">
                           {t('settings.general.languageDesc')}
                         </div>
                       </div>
@@ -237,7 +378,7 @@ export function SettingsModal({
                     <div
                       role="radiogroup"
                       aria-label={t('settings.general.languageTitle')}
-                      className="inline-flex rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] p-0.5"
+                      className="inline-flex rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] p-0.5 dark:border-[#35332D] dark:bg-[#161513]"
                     >
                       <button
                         type="button"
@@ -247,8 +388,8 @@ export function SettingsModal({
                         className={cn(
                           'rounded-md px-3 py-1 text-xs font-medium transition',
                           locale === 'en'
-                            ? 'bg-white text-[#1C1B18] shadow-2xs'
-                            : 'text-[#6E6A61] hover:text-[#1C1B18]',
+                            ? 'bg-white text-[#1C1B18] shadow-2xs dark:bg-[#2E2C27] dark:text-[#F2F0EB]'
+                            : 'text-[#6E6A61] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:text-[#F2F0EB]',
                         )}
                       >
                         {t('settings.general.english')}
@@ -261,8 +402,8 @@ export function SettingsModal({
                         className={cn(
                           'rounded-md px-3 py-1 text-xs font-medium transition',
                           locale === 'zh'
-                            ? 'bg-white text-[#1C1B18] shadow-2xs'
-                            : 'text-[#6E6A61] hover:text-[#1C1B18]',
+                            ? 'bg-white text-[#1C1B18] shadow-2xs dark:bg-[#2E2C27] dark:text-[#F2F0EB]'
+                            : 'text-[#6E6A61] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:text-[#F2F0EB]',
                         )}
                       >
                         {t('settings.general.chinese')}
@@ -271,19 +412,19 @@ export function SettingsModal({
                   </div>
 
                   <div>
-                    <h3 className="text-sm font-semibold text-[#1C1B18]">
+                    <h3 className="text-sm font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
                       {t('settings.general.identityTitle')}
                     </h3>
-                    <p className="mt-0.5 text-xs text-[#6E6A61]">
+                    <p className="mt-0.5 text-xs text-[#6E6A61] dark:text-[#A39E93]">
                       {t('settings.general.identityDesc')}
                     </p>
                   </div>
 
-                  <div className="space-y-3 rounded-xl border border-[#E7E5E0] bg-[#FAF9F7]/60 p-4">
+                  <div className="space-y-3 rounded-xl border border-[#E7E5E0] bg-[#FAF9F7]/60 p-4 dark:border-[#312F2A] dark:bg-[#23221E]/60">
                     <div>
                       <label
                         htmlFor="settings-space-name"
-                        className="mb-1 block text-xs font-medium text-[#6E6A61]"
+                        className="mb-1 block text-xs font-medium text-[#6E6A61] dark:text-[#A39E93]"
                       >
                         {t('settings.general.spaceName')}
                       </label>
@@ -296,14 +437,14 @@ export function SettingsModal({
                           if (!spaceName.trim()) setSpaceName('Cortix');
                         }}
                         placeholder="Cortix"
-                        className="w-full rounded-lg border border-[#E7E5E0] bg-white px-3 py-1.5 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+                        className="w-full rounded-lg border border-[#E7E5E0] bg-white px-3 py-1.5 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#3A3731] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
                       />
                     </div>
 
                     <div>
                       <label
                         htmlFor="settings-space-subtitle"
-                        className="mb-1 block text-xs font-medium text-[#6E6A61]"
+                        className="mb-1 block text-xs font-medium text-[#6E6A61] dark:text-[#A39E93]"
                       >
                         {t('settings.general.spaceSubtitle')}
                       </label>
@@ -313,18 +454,18 @@ export function SettingsModal({
                         value={spaceSubtitle}
                         onChange={(e) => setSpaceSubtitle(e.target.value)}
                         placeholder={t('sidebar.defaultSpaceSubtitle')}
-                        className="w-full rounded-lg border border-[#E7E5E0] bg-white px-3 py-1.5 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+                        className="w-full rounded-lg border border-[#E7E5E0] bg-white px-3 py-1.5 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#3A3731] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
                       />
                     </div>
                   </div>
 
-                  <div className="space-y-3 rounded-xl border border-[#E7E5E0] bg-white p-4">
+                  <div className="space-y-3 rounded-xl border border-[#E7E5E0] bg-white p-4 dark:border-[#312F2A] dark:bg-[#23221E]">
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <div className="text-xs font-semibold text-[#1C1B18]">
+                        <div className="text-xs font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
                           {t('settings.general.sidebarWidthTitle')}
                         </div>
-                        <div className="text-[11px] text-[#6E6A61]">
+                        <div className="text-[11px] text-[#6E6A61] dark:text-[#A39E93]">
                           {t('settings.general.sidebarWidthDesc', {
                             min: SIDEBAR_MIN_WIDTH,
                             max: SIDEBAR_MAX_WIDTH,
@@ -337,7 +478,7 @@ export function SettingsModal({
                           onSidebarWidthChange(SIDEBAR_DEFAULT_WIDTH);
                           onSidebarWidthCommit(SIDEBAR_DEFAULT_WIDTH);
                         }}
-                        className="rounded-md border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-1 text-[11px] font-medium text-[#1C1B18] hover:bg-[#EFECE6]"
+                        className="rounded-md border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-1 text-[11px] font-medium text-[#1C1B18] hover:bg-[#EFECE6] dark:border-[#3A3731] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:hover:bg-[#2C2A25]"
                       >
                         {t('settings.general.resetWidth', {
                           width: SIDEBAR_DEFAULT_WIDTH,
@@ -357,19 +498,19 @@ export function SettingsModal({
                           onSidebarWidthChange(next);
                           onSidebarWidthCommit(next);
                         }}
-                        className="flex-1 accent-[#1C1B18]"
+                        className="flex-1 accent-[#1C1B18] dark:accent-amber-500"
                       />
-                      <span className="w-12 text-right font-mono text-xs tabular-nums text-[#4A4740]">
+                      <span className="w-12 text-right font-mono text-xs tabular-nums text-[#4A4740] dark:text-[#C5C0B6]">
                         {sidebarWidth}px
                       </span>
                     </div>
 
-                    <label className="flex cursor-pointer items-center justify-between border-t border-[#F2EFE9] pt-3">
+                    <label className="flex cursor-pointer items-center justify-between border-t border-[#F2EFE9] pt-3 dark:border-[#2E2C27]">
                       <div>
-                        <div className="text-xs font-semibold text-[#1C1B18]">
+                        <div className="text-xs font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
                           {t('settings.general.showLatencyTitle')}
                         </div>
-                        <div className="text-[11px] text-[#6E6A61]">
+                        <div className="text-[11px] text-[#6E6A61] dark:text-[#A39E93]">
                           {t('settings.general.showLatencyDesc')}
                         </div>
                       </div>
@@ -377,7 +518,7 @@ export function SettingsModal({
                         type="checkbox"
                         checked={showQueryStats}
                         onChange={(e) => setShowQueryStats(e.target.checked)}
-                        className="h-4 w-4 rounded border-[#D5D1C8] accent-[#1C1B18]"
+                        className="h-4 w-4 rounded border-[#D5D1C8] accent-[#1C1B18] dark:border-[#46433C] dark:accent-amber-500"
                       />
                     </label>
                   </div>
@@ -390,7 +531,7 @@ export function SettingsModal({
                         onSidebarWidthChange(SIDEBAR_DEFAULT_WIDTH);
                         onSidebarWidthCommit(SIDEBAR_DEFAULT_WIDTH);
                       }}
-                      className="text-xs font-medium text-[#6E6A61] hover:text-[#1C1B18]"
+                      className="text-xs font-medium text-[#6E6A61] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:text-[#F2F0EB]"
                     >
                       {t('settings.general.restoreDefaults')}
                     </button>
@@ -402,10 +543,10 @@ export function SettingsModal({
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-semibold text-[#1C1B18]">
+                      <h3 className="text-sm font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
                         {t('settings.types.heading', { count: orderedTypeIds.length })}
                       </h3>
-                      <p className="mt-0.5 text-xs text-[#6E6A61]">
+                      <p className="mt-0.5 text-xs text-[#6E6A61] dark:text-[#A39E93]">
                         {t('settings.types.subheading')}
                       </p>
                     </div>
@@ -415,14 +556,14 @@ export function SettingsModal({
                         closeSettings();
                         openSchemaModal();
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#1C1B18] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#33312C]"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#1C1B18] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#33312C] dark:bg-[#F2F0EB] dark:text-[#1C1B18] dark:hover:bg-[#E0DDD6]"
                     >
                       <Plus size={13} />
                       <span>{t('settings.types.newType')}</span>
                     </button>
                   </div>
 
-                  <div className="divide-y divide-[#EFECE6] rounded-xl border border-[#E7E5E0]">
+                  <div className="divide-y divide-[#EFECE6] rounded-xl border border-[#E7E5E0] dark:divide-[#2E2C27] dark:border-[#312F2A]">
                     {orderedTypeIds.map((id) => {
                       const typeSchema = typesById[id];
                       if (!typeSchema) return null;
@@ -430,12 +571,12 @@ export function SettingsModal({
                       return (
                         <div
                           key={id}
-                          className="flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-[#FAF9F7]"
+                          className="flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-[#FAF9F7] dark:hover:bg-[#262420]"
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
                             <div
-                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E7E5E0]"
-                              style={{ backgroundColor: `${typeSchema.color}14` }}
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E7E5E0] dark:border-[#35332D]"
+                              style={{ backgroundColor: `${typeSchema.color}18` }}
                             >
                               <ObjectIcon
                                 icon={typeSchema.icon}
@@ -445,16 +586,16 @@ export function SettingsModal({
                             </div>
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
-                                <span className="truncate text-sm font-medium text-[#1C1B18]">
+                                <span className="truncate text-sm font-medium text-[#1C1B18] dark:text-[#F2F0EB]">
                                   {typeSchema.pluralName}
                                 </span>
                                 {typeSchema.isSystem && (
-                                  <span className="rounded bg-[#F2EFE9] px-1.5 py-0.5 text-[10px] text-[#6E6A61]">
+                                  <span className="rounded bg-[#F2EFE9] px-1.5 py-0.5 text-[10px] text-[#6E6A61] dark:bg-[#2E2C27] dark:text-[#A39E93]">
                                     {t('common.system')}
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[11px] text-[#8C877C]">
+                              <div className="text-[11px] text-[#8C877C] dark:text-[#9E998E]">
                                 {t('settings.types.meta', {
                                   props: typeSchema.properties.length,
                                   objs: objCount,
@@ -469,7 +610,7 @@ export function SettingsModal({
                               closeSettings();
                               openSchemaModal(id);
                             }}
-                            className="shrink-0 rounded-lg border border-[#E7E5E0] bg-white px-2.5 py-1 text-xs font-medium text-[#1C1B18] hover:bg-[#F2EFE9]"
+                            className="shrink-0 rounded-lg border border-[#E7E5E0] bg-white px-2.5 py-1 text-xs font-medium text-[#1C1B18] hover:bg-[#F2EFE9] dark:border-[#3A3731] dark:bg-[#23221E] dark:text-[#F2F0EB] dark:hover:bg-[#2E2C27]"
                           >
                             {t('common.configure')}
                           </button>
@@ -483,48 +624,129 @@ export function SettingsModal({
               {activeTab === 'data' && (
                 <div className="space-y-4">
                   <div>
-                    <h3 className="text-sm font-semibold text-[#1C1B18]">
+                    <h3 className="text-sm font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
                       {t('settings.data.heading')}
                     </h3>
-                    <p className="mt-0.5 text-xs text-[#6E6A61]">
+                    <p className="mt-0.5 text-xs text-[#6E6A61] dark:text-[#A39E93]">
                       {t('settings.data.subheading')}
                     </p>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2.5">
-                    <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-3">
-                      <div className="text-[11px] text-[#8C877C]">
+                    <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-3 dark:border-[#312F2A] dark:bg-[#23221E]">
+                      <div className="text-[11px] text-[#8C877C] dark:text-[#9E998E]">
                         {t('settings.data.storageVfs')}
                       </div>
-                      <div className="mt-1 text-sm font-semibold text-[#1C1B18]">
+                      <div className="mt-1 text-sm font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
                         SQLite · {backendName}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-3">
-                      <div className="text-[11px] text-[#8C877C]">
+                    <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-3 dark:border-[#312F2A] dark:bg-[#23221E]">
+                      <div className="text-[11px] text-[#8C877C] dark:text-[#9E998E]">
                         {t('settings.data.totalObjects')}
                       </div>
-                      <div className="mt-1 text-sm font-semibold tabular-nums text-[#1C1B18]">
+                      <div className="mt-1 text-sm font-semibold tabular-nums text-[#1C1B18] dark:text-[#F2F0EB]">
                         {totalObjects}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-3">
-                      <div className="text-[11px] text-[#8C877C]">
+                    <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-3 dark:border-[#312F2A] dark:bg-[#23221E]">
+                      <div className="text-[11px] text-[#8C877C] dark:text-[#9E998E]">
                         {t('settings.data.lastQuery')}
                       </div>
-                      <div className="mt-1 text-sm font-semibold tabular-nums text-[#1C1B18]">
+                      <div className="mt-1 text-sm font-semibold tabular-nums text-[#1C1B18] dark:text-[#F2F0EB]">
                         {lastQueryStats.durationMs.toFixed(1)} ms
                       </div>
                     </div>
                   </div>
 
-                  <div className="space-y-3 rounded-xl border border-[#E7E5E0] bg-white p-4">
+                  {/* Image Attachments Directory Card */}
+                  <div className="space-y-3 rounded-xl border border-[#E7E5E0] bg-white p-4 dark:border-[#312F2A] dark:bg-[#23221E]">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
+                          <FolderOpen size={14} className="shrink-0 text-amber-600 dark:text-amber-400" />
+                          <span>{t('settings.data.attachmentsTitle')}</span>
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[#6E6A61] dark:text-[#A39E93]">
+                          {t('settings.data.attachmentsDesc')}
+                        </div>
+                      </div>
+                    </div>
+
+                    {attachmentStatus && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#EFECE6] bg-[#FAF9F7] px-3 py-2 text-xs dark:border-[#35332D] dark:bg-[#1C1B18]">
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-medium tracking-wide text-[#8C877C] uppercase">
+                            {t('settings.data.attachmentsLocation')} · {attachmentBackendLabel}
+                          </div>
+                          <div className="truncate font-mono text-xs font-medium text-[#1C1B18] dark:text-[#F2F0EB]">
+                            {attachmentStatus.locationLabel}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {attachmentStatus.customFolderName &&
+                            attachmentStatus.customFolderPermission !== 'granted' && (
+                              <button
+                                type="button"
+                                onClick={() => void handleAuthorizeFolder()}
+                                className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-amber-700"
+                              >
+                                <ShieldCheck size={12} />
+                                <span>{t('settings.data.attachmentsAuthorize')}</span>
+                              </button>
+                            )}
+
+                          {attachmentStatus.canPickCustomFolder && (
+                            <button
+                              type="button"
+                              disabled={pickingFolder}
+                              onClick={() => void handleChooseAttachmentsFolder()}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E5E0] bg-white px-2.5 py-1 text-xs font-medium text-[#1C1B18] hover:bg-[#EFECE6] disabled:opacity-50 dark:border-[#3A3731] dark:bg-[#23221E] dark:text-[#F2F0EB] dark:hover:bg-[#2E2C27]"
+                            >
+                              <FolderOpen size={12} />
+                              <span>
+                                {attachmentStatus.customFolderName
+                                  ? t('settings.data.attachmentsChangeFolder')
+                                  : t('settings.data.attachmentsChooseFolder')}
+                              </span>
+                            </button>
+                          )}
+
+                          {attachmentStatus.customFolderName && (
+                            <button
+                              type="button"
+                              onClick={() => void handleClearCustomFolder()}
+                              className="rounded-lg px-2 py-1 text-xs text-[#6E6A61] hover:bg-[#EFECE6] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:bg-[#2C2A25] dark:hover:text-[#F2F0EB]"
+                            >
+                              {t('settings.data.attachmentsUseDefault')}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {attachmentStatus?.customFolderName &&
+                      attachmentStatus.customFolderPermission !== 'granted' && (
+                        <div className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                          {t('settings.data.attachmentsPermissionNeeded')}
+                        </div>
+                      )}
+
+                    {attachmentStatus && !attachmentStatus.canPickCustomFolder && (
+                      <div className="text-[11px] text-[#8C877C] dark:text-[#9E998E]">
+                        {t('settings.data.attachmentsUnsupported')}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-3 rounded-xl border border-[#E7E5E0] bg-white p-4 dark:border-[#312F2A] dark:bg-[#23221E]">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="text-xs font-semibold text-[#1C1B18]">
+                        <div className="text-xs font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
                           {t('settings.data.exportTitle')}
                         </div>
-                        <div className="text-[11px] text-[#6E6A61]">
+                        <div className="text-[11px] text-[#6E6A61] dark:text-[#A39E93]">
                           {t('settings.data.exportDesc')}
                         </div>
                       </div>
@@ -532,7 +754,7 @@ export function SettingsModal({
                         type="button"
                         disabled={exporting}
                         onClick={() => void handleExportJson()}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-3 py-1.5 text-xs font-medium text-[#1C1B18] hover:bg-[#EFECE6] disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-3 py-1.5 text-xs font-medium text-[#1C1B18] hover:bg-[#EFECE6] disabled:opacity-50 dark:border-[#3A3731] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:hover:bg-[#2C2A25]"
                       >
                         <Download size={13} />
                         <span>
@@ -543,7 +765,7 @@ export function SettingsModal({
                       </button>
                     </div>
                     {exportCounts && (
-                      <div className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-medium text-emerald-700">
+                      <div className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
                         {t('settings.data.exportedBanner', {
                           types: exportCounts.types,
                           objects: exportCounts.objects,
@@ -552,12 +774,12 @@ export function SettingsModal({
                     )}
                   </div>
 
-                  <div className="space-y-2.5 rounded-xl border border-[#E7E5E0] bg-white p-4">
+                  <div className="space-y-2.5 rounded-xl border border-[#E7E5E0] bg-white p-4 dark:border-[#312F2A] dark:bg-[#23221E]">
                     <div>
-                      <div className="text-xs font-semibold text-[#1C1B18]">
+                      <div className="text-xs font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
                         {t('settings.data.seedTitle')}
                       </div>
-                      <div className="text-[11px] text-[#6E6A61]">
+                      <div className="text-[11px] text-[#6E6A61] dark:text-[#A39E93]">
                         {t('settings.data.seedDesc')}
                       </div>
                     </div>
@@ -566,7 +788,7 @@ export function SettingsModal({
                         value={seedTypeId}
                         onChange={(e) => setSeedTypeId(e.target.value)}
                         aria-label={t('settings.data.seedAria')}
-                        className="h-8 min-w-[140px] flex-1 rounded-lg border border-[#E7E5E0] bg-white px-2.5 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+                        className="h-8 min-w-[140px] flex-1 rounded-lg border border-[#E7E5E0] bg-white px-2.5 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#3A3731] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
                       >
                         {orderedTypeIds.map((id) => {
                           const typeSchema = typesById[id];
@@ -582,9 +804,9 @@ export function SettingsModal({
                         type="button"
                         disabled={seeding || !seedTypeId}
                         onClick={() => void handleSeed1000()}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-3 text-xs font-medium text-[#1C1B18] hover:bg-[#EFECE6] disabled:opacity-50"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-3 text-xs font-medium text-[#1C1B18] hover:bg-[#EFECE6] disabled:opacity-50 dark:border-[#3A3731] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:hover:bg-[#2C2A25]"
                       >
-                        <Zap size={13} className="text-amber-600" />
+                        <Zap size={13} className="text-amber-600 dark:text-amber-400" />
                         <span>
                           {seeding
                             ? t('settings.data.seedingBtn')
@@ -594,12 +816,12 @@ export function SettingsModal({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50/40 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50/40 p-4 dark:border-red-900/50 dark:bg-red-950/30">
                     <div>
-                      <div className="text-xs font-semibold text-red-800">
+                      <div className="text-xs font-semibold text-red-800 dark:text-red-300">
                         {t('settings.data.dangerTitle')}
                       </div>
-                      <div className="text-[11px] text-red-700/80">
+                      <div className="text-[11px] text-red-700/80 dark:text-red-300/80">
                         {t('settings.data.dangerDesc')}
                       </div>
                     </div>
@@ -617,51 +839,59 @@ export function SettingsModal({
 
               {activeTab === 'about' && (
                 <div className="space-y-4">
-                  <div className="flex items-center gap-3 rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-4">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1C1B18] text-white shadow-xs">
+                  <div className="flex items-center gap-3 rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-4 dark:border-[#312F2A] dark:bg-[#23221E]">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1C1B18] text-white shadow-xs dark:bg-[#2E2C27] dark:ring-1 dark:ring-[#3D3A33]">
                       <Hexagon size={20} className="text-amber-400" />
                     </div>
                     <div>
-                      <div className="text-sm font-semibold text-[#1C1B18]">
+                      <div className="text-sm font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
                         {t('settings.about.version')}
                       </div>
-                      <div className="text-xs text-[#6E6A61]">
+                      <div className="text-xs text-[#6E6A61] dark:text-[#A39E93]">
                         {t('settings.about.tagline')}
                       </div>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-[#E7E5E0] bg-white p-4">
-                    <div className="mb-2.5 text-xs font-semibold text-[#1C1B18]">
+                  <div className="rounded-xl border border-[#E7E5E0] bg-white p-4 dark:border-[#312F2A] dark:bg-[#23221E]">
+                    <div className="mb-2.5 text-xs font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
                       {t('settings.about.shortcutsTitle')}
                     </div>
-                    <div className="divide-y divide-[#F2EFE9] text-xs">
+                    <div className="divide-y divide-[#F2EFE9] text-xs dark:divide-[#2E2C27]">
                       <div className="flex items-center justify-between py-2">
-                        <span className="text-[#4A4740]">
+                        <span className="text-[#4A4740] dark:text-[#C5C0B6]">
                           {t('settings.about.shortcutSettings')}
                         </span>
-                        <kbd className="rounded border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-0.5 font-mono text-[11px] text-[#1C1B18]">
+                        <kbd className="rounded border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-0.5 font-mono text-[11px] text-[#1C1B18] dark:border-[#3A3731] dark:bg-[#1C1B18] dark:text-[#F2F0EB]">
                           ⌘ , / Ctrl+,
                         </kbd>
                       </div>
                       <div className="flex items-center justify-between py-2">
-                        <span className="text-[#4A4740]">
+                        <span className="text-[#4A4740] dark:text-[#C5C0B6]">
+                          {t('settings.about.shortcutAi')}
+                        </span>
+                        <kbd className="rounded border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-0.5 font-mono text-[11px] text-[#1C1B18] dark:border-[#3A3731] dark:bg-[#1C1B18] dark:text-[#F2F0EB]">
+                          ⌘ J / Ctrl+J
+                        </kbd>
+                      </div>
+                      <div className="flex items-center justify-between py-2">
+                        <span className="text-[#4A4740] dark:text-[#C5C0B6]">
                           {t('settings.about.shortcutInlineEdit')}
                         </span>
                         <div className="flex items-center gap-1">
-                          <kbd className="rounded border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-0.5 font-mono text-[11px] text-[#1C1B18]">
+                          <kbd className="rounded border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-0.5 font-mono text-[11px] text-[#1C1B18] dark:border-[#3A3731] dark:bg-[#1C1B18] dark:text-[#F2F0EB]">
                             Enter
                           </kbd>
-                          <kbd className="rounded border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-0.5 font-mono text-[11px] text-[#1C1B18]">
+                          <kbd className="rounded border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-0.5 font-mono text-[11px] text-[#1C1B18] dark:border-[#3A3731] dark:bg-[#1C1B18] dark:text-[#F2F0EB]">
                             Esc
                           </kbd>
                         </div>
                       </div>
                       <div className="flex items-center justify-between py-2">
-                        <span className="text-[#4A4740]">
+                        <span className="text-[#4A4740] dark:text-[#C5C0B6]">
                           {t('settings.about.shortcutResetWidth')}
                         </span>
-                        <span className="text-[11px] text-[#6E6A61]">
+                        <span className="text-[11px] text-[#6E6A61] dark:text-[#A39E93]">
                           {t('settings.about.shortcutResetWidthHint')}
                         </span>
                       </div>

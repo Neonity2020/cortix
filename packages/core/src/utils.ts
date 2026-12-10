@@ -10,22 +10,43 @@ export function generateId(prefix?: string): string {
 export function debounce<T extends (...args: never[]) => void>(
   fn: T,
   waitMs: number,
-): T & { cancel: () => void } {
+): T & { cancel: () => void; flush: () => void } {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let lastArgs: Parameters<T> | undefined;
+
   const debounced = ((...args: Parameters<T>) => {
+    lastArgs = args;
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
       timer = undefined;
-      fn(...args);
+      const pending = lastArgs;
+      lastArgs = undefined;
+      if (pending) {
+        fn(...pending);
+      }
     }, waitMs);
-  }) as T & { cancel: () => void };
+  }) as T & { cancel: () => void; flush: () => void };
 
   debounced.cancel = () => {
     if (timer) {
       clearTimeout(timer);
       timer = undefined;
     }
+    lastArgs = undefined;
   };
+
+  debounced.flush = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+    if (lastArgs) {
+      const pending = lastArgs;
+      lastArgs = undefined;
+      fn(...pending);
+    }
+  };
+
   return debounced;
 }
 

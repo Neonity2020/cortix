@@ -46,7 +46,7 @@ export function TextCell({
       <span
         className={cn(
           'block truncate text-xs',
-          strValue ? 'text-[#4A4740]' : 'text-[#A8A296]',
+          strValue ? 'text-[#4A4740] dark:text-[#C5C0B6]' : 'text-[#A8A296] dark:text-[#6B675E]',
         )}
       >
         {strValue || '—'}
@@ -74,10 +74,10 @@ export function TextCell({
           }
         }}
         className={cn(
-          'w-full rounded bg-white text-[#1C1B18] focus:outline-none',
+          'w-full rounded bg-white text-[#1C1B18] focus:outline-none dark:bg-[#1C1B18] dark:text-[#F2F0EB]',
           mode === 'cell'
-            ? 'h-full px-1.5 py-0.5 text-[13px] ring-1 ring-[#1C1B18]'
-            : 'border border-[#1C1B18] px-2 py-1 text-sm',
+            ? 'h-full px-1.5 py-0.5 text-[13px] ring-1 ring-[#1C1B18] dark:ring-[#F2F0EB]'
+            : 'border border-[#1C1B18] px-2 py-1 text-sm dark:border-[#F2F0EB]',
         )}
       />
     );
@@ -93,9 +93,9 @@ export function TextCell({
       className={cn(
         'w-full truncate text-left transition',
         mode === 'cell'
-          ? 'h-full rounded px-1.5 py-1 text-[13px] hover:bg-[#F2EFE9]/70'
-          : 'rounded-md px-2 py-1 text-sm hover:bg-[#F9F8F6]',
-        strValue ? 'text-[#1C1B18]' : 'text-[#A8A296]',
+          ? 'h-full rounded px-1.5 py-1 text-[13px] hover:bg-[#F2EFE9]/70 dark:hover:bg-[#2C2A25]/70'
+          : 'rounded-md px-2 py-1 text-sm hover:bg-[#F9F8F6] dark:hover:bg-[#262420]',
+        strValue ? 'text-[#1C1B18] dark:text-[#F2F0EB]' : 'text-[#A8A296] dark:text-[#6B675E]',
       )}
       title={strValue || undefined}
     >

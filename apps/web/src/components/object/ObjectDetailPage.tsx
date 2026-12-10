@@ -21,13 +21,13 @@ export function ObjectDetailPage({ objectId }: ObjectDetailPageProps) {
   const typeSchema = summary ? typesById[summary.typeId] : undefined;
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white">
+    <div className="flex h-full min-h-0 flex-col bg-white dark:bg-[#1C1B18]">
       {/* Breadcrumb bar */}
-      <div className="flex shrink-0 items-center gap-1.5 border-b border-[#EFECE6] bg-[#FAF9F7] px-6 py-2 text-xs text-[#6E6A61]">
+      <div className="flex shrink-0 items-center gap-1.5 border-b border-[#EFECE6] bg-[#FAF9F7] px-6 py-2 text-xs text-[#6E6A61] dark:border-[#2A2824] dark:bg-[#161513] dark:text-[#A39E93]">
         <button
           type="button"
           onClick={() => navigateToType(typeSchema?.id ?? orderedTypeIds[0] ?? 'type_book')}
-          className="font-medium hover:text-[#1C1B18]"
+          className="font-medium hover:text-[#1C1B18] dark:hover:text-[#F2F0EB]"
         >
           Cortix
         </button>
@@ -37,14 +37,14 @@ export function ObjectDetailPage({ objectId }: ObjectDetailPageProps) {
             <button
               type="button"
               onClick={() => navigateToType(typeSchema.id)}
-              className="font-medium hover:text-[#1C1B18]"
+              className="font-medium hover:text-[#1C1B18] dark:hover:text-[#F2F0EB]"
             >
               {typeSchema.pluralName}
             </button>
           </>
         )}
         <ChevronRight size={13} />
-        <span className="truncate font-semibold text-[#1C1B18]">
+        <span className="truncate font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
           {summary?.title || t('detail.objectFallback')}
         </span>
       </div>

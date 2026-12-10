@@ -123,7 +123,7 @@ export function RelationCell({
   const renderPills = (interactive: boolean) => {
     if (selectedIds.length === 0) {
       return (
-        <span className="text-xs text-[#A8A296]">
+        <span className="text-xs text-[#A8A296] dark:text-[#6B675E]">
           {readOnly
             ? '—'
             : mode === 'field'
@@ -150,8 +150,8 @@ export function RelationCell({
                 }
               }}
               className={cn(
-                'inline-flex items-center gap-1 rounded-md border border-[#E7E5E0] bg-[#FAF9F7] px-1.5 py-0.5 text-[11px] font-medium text-[#1C1B18]',
-                interactive && 'cursor-pointer hover:border-[#C9C3B8] hover:bg-[#F2EFE9]',
+                'inline-flex items-center gap-1 rounded-md border border-[#E7E5E0] bg-[#FAF9F7] px-1.5 py-0.5 text-[11px] font-medium text-[#1C1B18] dark:border-[#312F2A] dark:bg-[#21201C] dark:text-[#F2F0EB]',
+                interactive && 'cursor-pointer hover:border-[#C9C3B8] hover:bg-[#F2EFE9] dark:hover:border-[#4D4A42] dark:hover:bg-[#2C2A25]',
               )}
               title={label}
             >
@@ -165,7 +165,7 @@ export function RelationCell({
                     const next = selectedIds.filter((x) => x !== id);
                     onChange(next.length > 0 ? next : []);
                   }}
-                  className="rounded p-0.5 text-[#8C877C] hover:bg-[#E7E5E0] hover:text-[#1C1B18]"
+                  className="rounded p-0.5 text-[#8C877C] hover:bg-[#E7E5E0] hover:text-[#1C1B18] dark:text-[#9E998E] dark:hover:bg-[#35332D] dark:hover:text-[#F2F0EB]"
                   aria-label={t('cells.unlinkTarget', { label })}
                 >
                   <X size={10} />
@@ -202,7 +202,7 @@ export function RelationCell({
           <button
             type="button"
             className={cn(
-              'shrink-0 rounded p-1 text-[#8C877C] transition hover:bg-[#EFECE6] hover:text-[#1C1B18]',
+              'shrink-0 rounded p-1 text-[#8C877C] transition hover:bg-[#EFECE6] hover:text-[#1C1B18] dark:text-[#9E998E] dark:hover:bg-[#2E2C27] dark:hover:text-[#F2F0EB]',
               selectedIds.length === 0
                 ? 'opacity-70 max-md:opacity-100 md:group-hover:opacity-100'
                 : 'opacity-0 max-md:opacity-100 md:group-hover:opacity-100',
@@ -219,9 +219,9 @@ export function RelationCell({
           <Popover.Content
             align="start"
             sideOffset={4}
-            className="z-50 w-72 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-2 shadow-xl"
+            className="z-50 w-72 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-2 shadow-xl dark:border-[#312F2A] dark:bg-[#23221E]"
           >
-            <div className="mb-1.5 flex items-center justify-between px-1 text-[11px] font-medium text-[#6E6A61]">
+            <div className="mb-1.5 flex items-center justify-between px-1 text-[11px] font-medium text-[#6E6A61] dark:text-[#A39E93]">
               <span>
                 {t('cells.linkHeading', {
                   name: targetType?.pluralName ?? t('sidebar.objectsFallback'),
@@ -244,7 +244,7 @@ export function RelationCell({
               placeholder={t('cells.searchOrCreateObject', {
                 name: targetType?.name ?? t('detail.objectFallback').toLowerCase(),
               })}
-              className="mb-1.5 w-full rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-2.5 py-1.5 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:bg-white focus:outline-none"
+              className="mb-1.5 w-full rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-2.5 py-1.5 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:bg-white focus:outline-none dark:border-[#312F2A] dark:bg-[#21201C] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB] dark:focus:bg-[#1C1B18]"
             />
 
             <div className="max-h-52 space-y-0.5 overflow-y-auto">
@@ -256,8 +256,8 @@ export function RelationCell({
                     type="button"
                     onClick={() => toggleTarget(item.id)}
                     className={cn(
-                      'flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-[#F2EFE9]',
-                      selected && 'bg-[#F9F8F6] font-medium',
+                      'flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-[#F2EFE9] dark:hover:bg-[#2C2A25]',
+                      selected && 'bg-[#F9F8F6] font-medium dark:bg-[#161513]',
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2">
@@ -266,11 +266,11 @@ export function RelationCell({
                         color={targetType?.color}
                         size={14}
                       />
-                      <span className="truncate text-[#1C1B18]">
+                      <span className="truncate text-[#1C1B18] dark:text-[#F2F0EB]">
                         {item.title || t('common.untitled')}
                       </span>
                     </span>
-                    {selected && <Check size={13} className="shrink-0 text-[#1C1B18]" />}
+                    {selected && <Check size={13} className="shrink-0 text-[#1C1B18] dark:text-[#F2F0EB]" />}
                   </button>
                 );
               })}
@@ -280,7 +280,7 @@ export function RelationCell({
                   type="button"
                   disabled={creating}
                   onClick={() => void handleCreateAndLink()}
-                  className="flex w-full items-center gap-1.5 rounded-lg bg-amber-50/70 px-2 py-1.5 text-left text-xs font-medium text-[#1C1B18] hover:bg-amber-100/70"
+                  className="flex w-full items-center gap-1.5 rounded-lg bg-amber-50/70 px-2 py-1.5 text-left text-xs font-medium text-[#1C1B18] hover:bg-amber-100/70 dark:bg-amber-950/40 dark:text-[#F2F0EB] dark:hover:bg-amber-950/70"
                 >
                   <Plus size={13} className="shrink-0 text-amber-600" />
                   <span className="truncate">
@@ -293,7 +293,7 @@ export function RelationCell({
               )}
 
               {candidates.length === 0 && !query.trim() && (
-                <div className="px-2 py-3 text-center text-xs text-[#8C877C]">
+                <div className="px-2 py-3 text-center text-xs text-[#8C877C] dark:text-[#9E998E]">
                   {t('cells.noObjectsYet', {
                     name: targetType?.pluralName ?? t('sidebar.objectsFallback').toLowerCase(),
                   })}

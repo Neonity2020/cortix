@@ -235,7 +235,7 @@ export function PropertyConfigForm({
       }}
     >
       <div>
-        <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
+        <label className="mb-1 block text-xs font-medium text-[#6E6A61] dark:text-[#A39E93]">
           {t('propertyConfig.propertyName')}
         </label>
         <input
@@ -250,12 +250,12 @@ export function PropertyConfigForm({
             }
           }}
           placeholder={t('propertyConfig.propertyNamePlaceholder')}
-          className="w-full rounded-lg border border-[#E7E5E0] bg-white px-2.5 py-1.5 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+          className="w-full rounded-lg border border-[#E7E5E0] bg-white px-2.5 py-1.5 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
         />
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
+        <label className="mb-1 block text-xs font-medium text-[#6E6A61] dark:text-[#A39E93]">
           {t('propertyConfig.propertyType')}
         </label>
         <div className="grid grid-cols-2 gap-1">
@@ -271,8 +271,8 @@ export function PropertyConfigForm({
                 className={cn(
                   'flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-left text-xs transition',
                   active
-                    ? 'border-[#1C1B18] bg-[#F9F8F6] font-medium text-[#1C1B18]'
-                    : 'border-[#E7E5E0] bg-white text-[#6E6A61] hover:bg-[#F9F8F6]',
+                    ? 'border-[#1C1B18] bg-[#F9F8F6] font-medium text-[#1C1B18] dark:border-[#F2F0EB] dark:bg-[#161513] dark:text-[#F2F0EB]'
+                    : 'border-[#E7E5E0] bg-white text-[#6E6A61] hover:bg-[#F9F8F6] dark:border-[#312F2A] dark:bg-[#1C1B18] dark:text-[#A39E93] dark:hover:bg-[#262420]',
                 )}
               >
                 <Icon size={13} className="shrink-0" />
@@ -286,7 +286,7 @@ export function PropertyConfigForm({
       {/* Type-specific configuration */}
       {(propType === 'text' || propType === 'url') && (
         <div>
-          <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
+          <label className="mb-1 block text-xs font-medium text-[#6E6A61] dark:text-[#A39E93]">
             {t('propertyConfig.placeholder')}
           </label>
           <input
@@ -298,7 +298,7 @@ export function PropertyConfigForm({
                 ? t('propertyConfig.urlPlaceholderHint')
                 : t('propertyConfig.textPlaceholderHint')
             }
-            className="w-full rounded-lg border border-[#E7E5E0] px-2.5 py-1.5 text-xs focus:border-[#1C1B18] focus:outline-none"
+            className="w-full rounded-lg border border-[#E7E5E0] px-2.5 py-1.5 text-xs focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:focus:border-[#F2F0EB]"
           />
         </div>
       )}
@@ -306,7 +306,7 @@ export function PropertyConfigForm({
       {propType === 'number' && (
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
+            <label className="mb-1 block text-xs font-medium text-[#6E6A61] dark:text-[#A39E93]">
               {t('propertyConfig.format')}
             </label>
             <select
@@ -314,7 +314,7 @@ export function PropertyConfigForm({
               onChange={(e) =>
                 setNumberFormat(e.target.value as 'integer' | 'decimal' | 'currency')
               }
-              className="w-full rounded-lg border border-[#E7E5E0] bg-white px-2 py-1.5 text-xs focus:border-[#1C1B18] focus:outline-none"
+              className="w-full rounded-lg border border-[#E7E5E0] bg-white px-2 py-1.5 text-xs focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:bg-[#1C1B18] dark:focus:border-[#F2F0EB]"
             >
               <option value="integer">{t('propertyConfig.formatInteger')}</option>
               <option value="decimal">{t('propertyConfig.formatDecimal')}</option>
@@ -323,7 +323,7 @@ export function PropertyConfigForm({
           </div>
           {numberFormat !== 'integer' && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
+              <label className="mb-1 block text-xs font-medium text-[#6E6A61] dark:text-[#A39E93]">
                 {t('propertyConfig.decimals')}
               </label>
               <input
@@ -332,7 +332,7 @@ export function PropertyConfigForm({
                 max={4}
                 value={precision}
                 onChange={(e) => setPrecision(Number(e.target.value))}
-                className="w-full rounded-lg border border-[#E7E5E0] px-2 py-1.5 text-xs focus:border-[#1C1B18] focus:outline-none"
+                className="w-full rounded-lg border border-[#E7E5E0] px-2 py-1.5 text-xs focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:focus:border-[#F2F0EB]"
               />
             </div>
           )}
@@ -340,12 +340,12 @@ export function PropertyConfigForm({
       )}
 
       {propType === 'date' && (
-        <label className="flex cursor-pointer items-center gap-2 text-xs text-[#4A4740]">
+        <label className="flex cursor-pointer items-center gap-2 text-xs text-[#4A4740] dark:text-[#C5C0B6]">
           <input
             type="checkbox"
             checked={includeTime}
             onChange={(e) => setIncludeTime(e.target.checked)}
-            className="rounded border-[#D5D1C8]"
+            className="rounded border-[#D5D1C8] dark:border-[#46433C]"
           />
           <span>{t('propertyConfig.includeTime')}</span>
         </label>
@@ -353,7 +353,7 @@ export function PropertyConfigForm({
 
       {(propType === 'select' || propType === 'multi_select') && (
         <div>
-          <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
+          <label className="mb-1 block text-xs font-medium text-[#6E6A61] dark:text-[#A39E93]">
             {t('propertyConfig.optionsCount', { count: options.length })}
           </label>
           <div className="max-h-36 space-y-1 overflow-y-auto pr-1">
@@ -371,7 +371,7 @@ export function PropertyConfigForm({
                         ),
                       );
                     }}
-                    className="h-7 rounded border border-[#E7E5E0] bg-white px-1 text-[11px]"
+                    className="h-7 rounded border border-[#E7E5E0] bg-white px-1 text-[11px] dark:border-[#312F2A] dark:bg-[#1C1B18]"
                   >
                     {PALETTE_COLOR_KEYS.map((c) => (
                       <option key={c} value={c}>
@@ -398,7 +398,7 @@ export function PropertyConfigForm({
                   <button
                     type="button"
                     onClick={() => setOptions(options.filter((o) => o.id !== opt.id))}
-                    className="rounded p-1 text-[#8C877C] hover:bg-red-50 hover:text-red-600"
+                    className="rounded p-1 text-[#8C877C] hover:bg-red-50 hover:text-red-600 dark:text-[#9E998E] dark:hover:bg-red-950/40 dark:hover:text-red-400"
                     aria-label={t('propertyConfig.removeOptionAria')}
                   >
                     <X size={13} />
@@ -412,7 +412,7 @@ export function PropertyConfigForm({
             <select
               value={newOptionColor}
               onChange={(e) => setNewOptionColor(e.target.value as SelectOptionColor)}
-              className="h-7 rounded border border-[#E7E5E0] bg-white px-1 text-[11px]"
+              className="h-7 rounded border border-[#E7E5E0] bg-white px-1 text-[11px] dark:border-[#312F2A] dark:bg-[#1C1B18]"
             >
               {PALETTE_COLOR_KEYS.map((c) => (
                 <option key={c} value={c}>
@@ -431,12 +431,12 @@ export function PropertyConfigForm({
                 }
               }}
               placeholder={t('propertyConfig.addOptionPlaceholder')}
-              className="h-7 min-w-0 flex-1 rounded border border-[#E7E5E0] px-2 text-xs focus:border-[#1C1B18] focus:outline-none"
+              className="h-7 min-w-0 flex-1 rounded border border-[#E7E5E0] px-2 text-xs focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:focus:border-[#F2F0EB]"
             />
             <button
               type="button"
               onClick={handleAddOption}
-              className="flex h-7 items-center gap-1 rounded border border-[#E7E5E0] bg-[#F9F8F6] px-2 text-xs font-medium text-[#1C1B18] hover:bg-[#EFECE6]"
+              className="flex h-7 items-center gap-1 rounded border border-[#E7E5E0] bg-[#F9F8F6] px-2 text-xs font-medium text-[#1C1B18] hover:bg-[#EFECE6] dark:border-[#312F2A] dark:bg-[#161513] dark:text-[#F2F0EB] dark:hover:bg-[#2E2C27]"
             >
               <Plus size={12} />
             </button>
@@ -447,14 +447,14 @@ export function PropertyConfigForm({
       {propType === 'relation' && (
         <div className="space-y-2">
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
+            <label className="mb-1 block text-xs font-medium text-[#6E6A61] dark:text-[#A39E93]">
               {t('propertyConfig.targetObjectType')}
             </label>
             <div className="relative">
               <select
                 value={targetTypeId}
                 onChange={(e) => setTargetTypeId(e.target.value)}
-                className="w-full rounded-lg border border-[#E7E5E0] bg-white px-2.5 py-1.5 text-xs focus:border-[#1C1B18] focus:outline-none"
+                className="w-full rounded-lg border border-[#E7E5E0] bg-white px-2.5 py-1.5 text-xs focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:bg-[#1C1B18] dark:focus:border-[#F2F0EB]"
               >
                 {orderedTypeIds.map((id) => {
                   const typeItem = typesById[id];
@@ -468,7 +468,7 @@ export function PropertyConfigForm({
               </select>
             </div>
             {targetTypeId && typesById[targetTypeId] && (
-              <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#6E6A61]">
+              <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#6E6A61] dark:text-[#A39E93]">
                 <ObjectIcon
                   icon={typesById[targetTypeId].icon}
                   color={typesById[targetTypeId].color}
@@ -482,30 +482,30 @@ export function PropertyConfigForm({
               </div>
             )}
           </div>
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-[#4A4740]">
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-[#4A4740] dark:text-[#C5C0B6]">
             <input
               type="checkbox"
               checked={allowMultiple}
               onChange={(e) => setAllowMultiple(e.target.checked)}
-              className="rounded border-[#D5D1C8]"
+              className="rounded border-[#D5D1C8] dark:border-[#46433C]"
             />
             <span>{t('propertyConfig.allowMultiple')}</span>
           </label>
         </div>
       )}
 
-      <label className="flex cursor-pointer items-center gap-2 border-t border-[#F0EDE6] pt-2 text-xs text-[#4A4740]">
+      <label className="flex cursor-pointer items-center gap-2 border-t border-[#F0EDE6] pt-2 text-xs text-[#4A4740] dark:text-[#C5C0B6]">
         <input
           type="checkbox"
           checked={isVisibleInCard}
           onChange={(e) => setIsVisibleInCard(e.target.checked)}
-          className="rounded border-[#D5D1C8]"
+          className="rounded border-[#D5D1C8] dark:border-[#46433C]"
         />
         <span>{t('propertyConfig.showOnCards')}</span>
       </label>
 
       {confirmConversion && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900">
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
           <div className="flex items-start gap-2">
             <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-600" />
             <div>
@@ -525,7 +525,7 @@ export function PropertyConfigForm({
           <button
             type="button"
             onClick={onDelete}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
           >
             <Trash2 size={13} />
             <span>{t('common.delete')}</span>
@@ -539,7 +539,7 @@ export function PropertyConfigForm({
             <button
               type="button"
               onClick={onCancel}
-              className="rounded-lg border border-[#E7E5E0] px-2.5 py-1.5 text-xs font-medium text-[#6E6A61] hover:bg-[#F9F8F6]"
+              className="rounded-lg border border-[#E7E5E0] px-2.5 py-1.5 text-xs font-medium text-[#6E6A61] hover:bg-[#F9F8F6] dark:border-[#312F2A] dark:text-[#A39E93] dark:hover:bg-[#262420]"
             >
               {t('common.cancel')}
             </button>
@@ -598,7 +598,7 @@ export function PropertyConfigPopover({
           align={align}
           side={side}
           sideOffset={6}
-          className="z-50 w-80 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-3.5 shadow-xl"
+          className="z-50 w-80 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-3.5 shadow-xl dark:border-[#312F2A] dark:bg-[#23221E]"
         >
           <PropertyConfigForm
             key={`${existingProperty?.id ?? 'new'}-${open}`}

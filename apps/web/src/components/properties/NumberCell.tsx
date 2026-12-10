@@ -48,7 +48,7 @@ export function NumberCell({
       <span
         className={cn(
           'inline-block font-mono text-xs tabular-nums',
-          formatted ? 'font-medium text-[#1C1B18]' : 'text-[#A8A296]',
+          formatted ? 'font-medium text-[#1C1B18] dark:text-[#F2F0EB]' : 'text-[#A8A296] dark:text-[#6B675E]',
         )}
       >
         {formatted || '—'}
@@ -76,10 +76,10 @@ export function NumberCell({
           }
         }}
         className={cn(
-          'w-full rounded bg-white text-[#1C1B18] tabular-nums focus:outline-none',
+          'w-full rounded bg-white text-[#1C1B18] tabular-nums focus:outline-none dark:bg-[#1C1B18] dark:text-[#F2F0EB]',
           mode === 'cell'
-            ? 'h-full px-1.5 py-0.5 text-right text-[13px] ring-1 ring-[#1C1B18]'
-            : 'border border-[#1C1B18] px-2 py-1 text-sm',
+            ? 'h-full px-1.5 py-0.5 text-right text-[13px] ring-1 ring-[#1C1B18] dark:ring-[#F2F0EB]'
+            : 'border border-[#1C1B18] px-2 py-1 text-sm dark:border-[#F2F0EB]',
         )}
       />
     );
@@ -95,9 +95,9 @@ export function NumberCell({
       className={cn(
         'w-full truncate tabular-nums transition',
         mode === 'cell'
-          ? 'h-full rounded px-1.5 py-1 text-right text-[13px] hover:bg-[#F2EFE9]/70'
-          : 'rounded-md px-2 py-1 text-left text-sm hover:bg-[#F9F8F6]',
-        formatted ? 'font-medium text-[#1C1B18]' : 'text-[#A8A296]',
+          ? 'h-full rounded px-1.5 py-1 text-right text-[13px] hover:bg-[#F2EFE9]/70 dark:hover:bg-[#2C2A25]/70'
+          : 'rounded-md px-2 py-1 text-left text-sm hover:bg-[#F9F8F6] dark:hover:bg-[#262420]',
+        formatted ? 'font-medium text-[#1C1B18] dark:text-[#F2F0EB]' : 'text-[#A8A296] dark:text-[#6B675E]',
       )}
     >
       {formatted || (mode === 'field' ? t('common.empty') : '—')}

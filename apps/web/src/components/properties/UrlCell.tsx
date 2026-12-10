@@ -89,7 +89,7 @@ export function UrlCell({
 
   if (readOnly) {
     if (!safeHref) {
-      return <span className="text-xs text-[#A8A296]">—</span>;
+      return <span className="text-xs text-[#A8A296] dark:text-[#6B675E]">—</span>;
     }
     return (
       <a
@@ -97,7 +97,7 @@ export function UrlCell({
         target="_blank"
         rel="noopener noreferrer"
         onClick={(e) => e.stopPropagation()}
-        className="inline-flex max-w-full items-center gap-1 rounded-md bg-sky-50/80 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 hover:bg-sky-100 hover:underline"
+        className="inline-flex max-w-full items-center gap-1 rounded-md bg-sky-50/80 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 hover:bg-sky-100 hover:underline dark:bg-sky-950/50 dark:text-sky-400 dark:hover:bg-sky-950/80"
         title={safeHref}
       >
         <Globe size={11} className="shrink-0" />
@@ -133,18 +133,18 @@ export function UrlCell({
             }
           }}
           className={cn(
-            'w-full rounded bg-white text-[#1C1B18] focus:outline-none',
+            'w-full rounded bg-white text-[#1C1B18] focus:outline-none dark:bg-[#1C1B18] dark:text-[#F2F0EB]',
             mode === 'cell'
               ? 'h-full px-1.5 py-0.5 text-[13px] ring-1'
               : 'border px-2 py-1 text-sm',
             invalid
               ? 'border-red-500 ring-red-500'
-              : 'border-[#1C1B18] ring-[#1C1B18]',
+              : 'border-[#1C1B18] ring-[#1C1B18] dark:border-[#F2F0EB] dark:ring-[#F2F0EB]',
           )}
           aria-invalid={invalid}
         />
         {invalid && (
-          <span className="mt-0.5 text-[10px] font-medium text-red-600">
+          <span className="mt-0.5 text-[10px] font-medium text-red-600 dark:text-red-400">
             {t('cells.invalidUrl')}
           </span>
         )}
@@ -158,10 +158,10 @@ export function UrlCell({
         type="button"
         onClick={startEditing}
         className={cn(
-          'w-full truncate text-left text-[#A8A296] transition',
+          'w-full truncate text-left text-[#A8A296] transition dark:text-[#6B675E]',
           mode === 'cell'
-            ? 'h-full rounded px-1.5 py-1 text-[13px] hover:bg-[#F2EFE9]/70'
-            : 'rounded-md px-2 py-1 text-sm hover:bg-[#F9F8F6]',
+            ? 'h-full rounded px-1.5 py-1 text-[13px] hover:bg-[#F2EFE9]/70 dark:hover:bg-[#2C2A25]/70'
+            : 'rounded-md px-2 py-1 text-sm hover:bg-[#F9F8F6] dark:hover:bg-[#262420]',
         )}
       >
         {placeholder || '—'}
@@ -175,8 +175,8 @@ export function UrlCell({
       className={cn(
         'group/url flex w-full cursor-pointer items-center justify-between gap-1.5 transition',
         mode === 'cell'
-          ? 'h-full rounded px-1.5 py-1 text-[13px] hover:bg-[#F2EFE9]/70'
-          : 'rounded-md px-2 py-1 text-sm hover:bg-[#F9F8F6]',
+          ? 'h-full rounded px-1.5 py-1 text-[13px] hover:bg-[#F2EFE9]/70 dark:hover:bg-[#2C2A25]/70'
+          : 'rounded-md px-2 py-1 text-sm hover:bg-[#F9F8F6] dark:hover:bg-[#262420]',
       )}
     >
       <a
@@ -184,10 +184,10 @@ export function UrlCell({
         target="_blank"
         rel="noopener noreferrer"
         onClick={(e) => e.stopPropagation()}
-        className="inline-flex min-w-0 items-center gap-1 text-sky-700 hover:text-sky-900 hover:underline"
+        className="inline-flex min-w-0 items-center gap-1 text-sky-700 hover:text-sky-900 hover:underline dark:text-sky-400 dark:hover:text-sky-300"
         title={safeHref}
       >
-        <Globe size={12} className="shrink-0 text-sky-600" />
+        <Globe size={12} className="shrink-0 text-sky-600 dark:text-sky-400" />
         <span className="truncate">{formatUrlDisplay(safeHref)}</span>
         <ExternalLink size={11} className="shrink-0 opacity-70" />
       </a>
@@ -197,7 +197,7 @@ export function UrlCell({
           e.stopPropagation();
           startEditing();
         }}
-        className="hidden shrink-0 rounded p-1 text-[#8C877C] hover:bg-[#E7E5E0] hover:text-[#1C1B18] max-md:inline-flex md:group-hover/url:inline-flex"
+        className="hidden shrink-0 rounded p-1 text-[#8C877C] hover:bg-[#E7E5E0] hover:text-[#1C1B18] max-md:inline-flex md:group-hover/url:inline-flex dark:text-[#9E998E] dark:hover:bg-[#35332D] dark:hover:text-[#F2F0EB]"
         title={t('cells.editUrl')}
         aria-label={t('cells.editUrl')}
       >

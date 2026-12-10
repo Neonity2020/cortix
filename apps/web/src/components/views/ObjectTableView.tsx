@@ -101,7 +101,7 @@ function TitleCellEditor({
                 setEditing(false);
               }
             }}
-            className="w-full rounded bg-white px-1.5 py-0.5 text-[13px] font-medium text-[#1C1B18] ring-1 ring-[#1C1B18] focus:outline-none"
+            className="w-full rounded bg-white px-1.5 py-0.5 text-[13px] font-medium text-[#1C1B18] ring-1 ring-[#1C1B18] focus:outline-none dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:ring-[#F2F0EB]"
           />
         ) : (
           <button
@@ -111,10 +111,10 @@ function TitleCellEditor({
               setDraft(obj.title);
               setEditing(true);
             }}
-            className="min-w-0 flex-1 truncate text-left text-[13px] font-medium text-[#1C1B18] hover:underline"
+            className="min-w-0 flex-1 truncate text-left text-[13px] font-medium text-[#1C1B18] hover:underline dark:text-[#F2F0EB]"
             title={obj.title || t('common.untitled')}
           >
-            {obj.title || <span className="text-[#A8A296]">{t('common.untitled')}</span>}
+            {obj.title || <span className="text-[#A8A296] dark:text-[#6B675E]">{t('common.untitled')}</span>}
           </button>
         )}
       </div>
@@ -125,7 +125,7 @@ function TitleCellEditor({
           e.stopPropagation();
           onOpen();
         }}
-        className="hidden shrink-0 items-center gap-1 rounded border border-[#E7E5E0] bg-white px-1.5 py-0.5 text-[11px] font-medium text-[#4A4740] shadow-2xs transition hover:border-[#C9C3B8] hover:text-[#1C1B18] max-md:inline-flex md:group-hover/title:inline-flex"
+        className="hidden shrink-0 items-center gap-1 rounded border border-[#E7E5E0] bg-white px-1.5 py-0.5 text-[11px] font-medium text-[#4A4740] shadow-2xs transition hover:border-[#C9C3B8] hover:text-[#1C1B18] max-md:inline-flex md:group-hover/title:inline-flex dark:border-[#312F2A] dark:bg-[#23221E] dark:text-[#C5C0B6] dark:hover:border-[#4D4A42] dark:hover:text-[#F2F0EB]"
         title={t('table.openObjectDetails')}
       >
         <Maximize2 size={10} />
@@ -303,7 +303,7 @@ export function ObjectTableView({
             <button
               type="button"
               onClick={() => toggleSort('title')}
-              className="flex items-center gap-1 text-xs font-semibold text-[#6E6A61] hover:text-[#1C1B18]"
+              className="flex items-center gap-1 text-xs font-semibold text-[#6E6A61] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:text-[#F2F0EB]"
             >
               <span>{t('common.title')}</span>
               {sortRule?.direction === 'asc' && <ArrowUp size={12} />}
@@ -353,21 +353,21 @@ export function ObjectTableView({
             }}
             className={cn(
               'group/hdr flex h-full cursor-grab items-center justify-between gap-1 px-2 active:cursor-grabbing',
-              dragOverColId === prop.id && 'bg-amber-50/80',
+              dragOverColId === prop.id && 'bg-amber-50/80 dark:bg-amber-950/40',
             )}
           >
             <button
               type="button"
               onClick={() => toggleSort(prop.id)}
-              className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-xs font-medium text-[#6E6A61] hover:text-[#1C1B18]"
+              className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-xs font-medium text-[#6E6A61] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:text-[#F2F0EB]"
             >
-              <Icon size={12} className="shrink-0 text-[#8C877C]" />
+              <Icon size={12} className="shrink-0 text-[#8C877C] dark:text-[#9E998E]" />
               <span className="truncate">{prop.name}</span>
               {sortRule?.direction === 'asc' && (
-                <ArrowUp size={11} className="shrink-0 text-sky-600" />
+                <ArrowUp size={11} className="shrink-0 text-sky-600 dark:text-sky-400" />
               )}
               {sortRule?.direction === 'desc' && (
-                <ArrowDown size={11} className="shrink-0 text-sky-600" />
+                <ArrowDown size={11} className="shrink-0 text-sky-600 dark:text-sky-400" />
               )}
             </button>
 
@@ -387,7 +387,7 @@ export function ObjectTableView({
                   <button
                     type="button"
                     onClick={(e) => e.stopPropagation()}
-                    className="rounded p-1 text-[#8C877C] hover:bg-[#E7E5E0] hover:text-[#1C1B18]"
+                    className="rounded p-1 text-[#8C877C] hover:bg-[#E7E5E0] hover:text-[#1C1B18] dark:text-[#9E998E] dark:hover:bg-[#35332D] dark:hover:text-[#F2F0EB]"
                     title={t('table.editProperty')}
                   >
                     <Pencil size={11} />
@@ -400,7 +400,7 @@ export function ObjectTableView({
                   e.stopPropagation();
                   hideColumn(prop.id);
                 }}
-                className="rounded p-1 text-[#8C877C] hover:bg-[#E7E5E0] hover:text-[#1C1B18]"
+                className="rounded p-1 text-[#8C877C] hover:bg-[#E7E5E0] hover:text-[#1C1B18] dark:text-[#9E998E] dark:hover:bg-[#35332D] dark:hover:text-[#F2F0EB]"
                 title={t('table.hideColumn')}
               >
                 <EyeOff size={11} />
@@ -468,14 +468,14 @@ export function ObjectTableView({
   return (
     <div
       ref={scrollContainerRef}
-      className="relative flex-1 overflow-auto bg-white"
+      className="relative flex-1 overflow-auto bg-white dark:bg-[#1C1B18]"
     >
       <div className="inline-block min-w-full align-middle">
         <table
           className="w-full border-collapse text-left"
           style={{ width: table.getCenterTotalSize() + 44 }}
         >
-          <thead className="sticky top-0 z-20 border-b border-[#E7E5E0] bg-[#FAF9F7]">
+          <thead className="sticky top-0 z-20 border-b border-[#E7E5E0] bg-[#FAF9F7] dark:border-[#312F2A] dark:bg-[#21201C]">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id} className="h-9">
                 {headerGroup.headers.map((header, idx) => (
@@ -483,8 +483,8 @@ export function ObjectTableView({
                     key={header.id}
                     style={{ width: header.getSize() }}
                     className={cn(
-                      'relative border-r border-[#EFECE6] p-0 select-none',
-                      idx === 0 && 'sticky left-0 z-30 bg-[#FAF9F7]',
+                      'relative border-r border-[#EFECE6] p-0 select-none dark:border-[#2A2824]',
+                      idx === 0 && 'sticky left-0 z-30 bg-[#FAF9F7] dark:bg-[#21201C]',
                     )}
                   >
                     {flexRender(
@@ -502,7 +502,7 @@ export function ObjectTableView({
                   </th>
                 ))}
                 {/* Trailing '+' column header to add property inline */}
-                <th className="w-11 border-b border-[#E7E5E0] bg-[#FAF9F7] p-0 text-center">
+                <th className="w-11 border-b border-[#E7E5E0] bg-[#FAF9F7] p-0 text-center dark:border-[#312F2A] dark:bg-[#21201C]">
                   <PropertyConfigPopover
                     currentTypeId={schema.id}
                     onSave={async (prop) => {
@@ -512,7 +512,7 @@ export function ObjectTableView({
                     trigger={
                       <button
                         type="button"
-                        className="flex h-9 w-11 items-center justify-center text-[#8C877C] transition hover:bg-[#EFECE6] hover:text-[#1C1B18]"
+                        className="flex h-9 w-11 items-center justify-center text-[#8C877C] transition hover:bg-[#EFECE6] hover:text-[#1C1B18] dark:text-[#9E998E] dark:hover:bg-[#2E2C27] dark:hover:text-[#F2F0EB]"
                         title={t('table.addPropertyColumn')}
                       >
                         <Plus size={15} />
@@ -539,21 +539,21 @@ export function ObjectTableView({
               return (
                 <tr
                   key={row.original.id}
-                  className="h-10 border-b border-[#F2EFE9] transition-colors hover:bg-[#FAF9F7]/80"
+                  className="h-10 border-b border-[#F2EFE9] transition-colors hover:bg-[#FAF9F7]/80 dark:border-[#262420] dark:hover:bg-[#23221E]/80"
                 >
                   {row.getVisibleCells().map((cell, idx) => (
                     <td
                       key={cell.id}
                       style={{ width: cell.column.getSize() }}
                       className={cn(
-                        'h-10 max-w-0 border-r border-[#F2EFE9] p-0 align-middle',
-                        idx === 0 && 'sticky left-0 z-10 bg-white',
+                        'h-10 max-w-0 border-r border-[#F2EFE9] p-0 align-middle dark:border-[#262420]',
+                        idx === 0 && 'sticky left-0 z-10 bg-white dark:bg-[#1C1B18]',
                       )}
                     >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}
-                  <td className="w-11 border-b border-[#F2EFE9]" />
+                  <td className="w-11 border-b border-[#F2EFE9] dark:border-[#262420]" />
                 </tr>
               );
             })}
@@ -571,7 +571,7 @@ export function ObjectTableView({
               <tr>
                 <td
                   colSpan={columns.length + 1}
-                  className="py-12 text-center text-sm text-[#8C877C]"
+                  className="py-12 text-center text-sm text-[#8C877C] dark:text-[#9E998E]"
                 >
                   {t('table.noMatching', { name: schema.pluralName.toLowerCase() })}
                 </td>
@@ -584,7 +584,7 @@ export function ObjectTableView({
         <button
           type="button"
           onClick={() => void onCreateObject()}
-          className="flex h-10 w-full items-center gap-2 border-b border-[#F2EFE9] px-3 text-xs font-medium text-[#6E6A61] transition hover:bg-[#FAF9F7] hover:text-[#1C1B18]"
+          className="flex h-10 w-full items-center gap-2 border-b border-[#F2EFE9] px-3 text-xs font-medium text-[#6E6A61] transition hover:bg-[#FAF9F7] hover:text-[#1C1B18] dark:border-[#262420] dark:text-[#A39E93] dark:hover:bg-[#262420] dark:hover:text-[#F2F0EB]"
         >
           <Plus size={14} />
           <span>{t('toolbar.newObject', { name: schema.name })}</span>

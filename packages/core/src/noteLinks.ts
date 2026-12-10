@@ -109,7 +109,8 @@ export function parseNoteLinks(text: string): NoteTextSegment[] {
     const httpOrWww = match[3] ?? match[4];
 
     if (mdLabel !== undefined && mdRawUrl !== undefined) {
-      const normalized = normalizeUrl(mdRawUrl);
+      const isMarkdownImage = start > 0 && text[start - 1] === '!';
+      const normalized = isMarkdownImage ? null : normalizeUrl(mdRawUrl);
       if (normalized) {
         segments.push({
           type: 'link',

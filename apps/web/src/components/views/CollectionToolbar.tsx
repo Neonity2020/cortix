@@ -76,32 +76,32 @@ export function CollectionToolbar({
   };
 
   return (
-    <header className="shrink-0 border-b border-[#E7E5E0] bg-white px-4 pt-5 pb-3 md:px-6">
+    <header className="shrink-0 border-b border-[#E7E5E0] bg-white px-4 pt-5 pb-3 md:px-6 dark:border-[#312F2A] dark:bg-[#1C1B18]">
       {/* Type Title Row */}
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E7E5E0]"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E7E5E0] dark:border-[#312F2A]"
             style={{ backgroundColor: `${schema.color}14` }}
           >
             <ObjectIcon icon={schema.icon} color={schema.color} size={21} />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-semibold tracking-tight text-[#1C1B18]">
+              <h1 className="text-xl font-semibold tracking-tight text-[#1C1B18] dark:text-[#F2F0EB]">
                 {schema.pluralName}
               </h1>
-              <span className="rounded-full bg-[#F2EFE9] px-2 py-0.5 text-xs font-medium tabular-nums text-[#6E6A61]">
+              <span className="rounded-full bg-[#F2EFE9] px-2 py-0.5 text-xs font-medium tabular-nums text-[#6E6A61] dark:bg-[#2C2A25] dark:text-[#A39E93]">
                 {objectCount}
               </span>
               {showQueryStats && (
-                <span className="text-[11px] tabular-nums text-[#9E998E]">
+                <span className="text-[11px] tabular-nums text-[#9E998E] dark:text-[#7D786E]">
                   {durationMs.toFixed(1)} ms
                 </span>
               )}
             </div>
             {schema.description && (
-              <p className="text-xs text-[#6E6A61]">{schema.description}</p>
+              <p className="text-xs text-[#6E6A61] dark:text-[#A39E93]">{schema.description}</p>
             )}
           </div>
         </div>
@@ -110,7 +110,7 @@ export function CollectionToolbar({
           <button
             type="button"
             onClick={() => openSchemaModal(schema.id)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E5E0] bg-white px-3 py-1.5 text-xs font-medium text-[#4A4740] transition hover:bg-[#F9F8F6] hover:text-[#1C1B18]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E5E0] bg-white px-3 py-1.5 text-xs font-medium text-[#4A4740] transition hover:bg-[#F9F8F6] hover:text-[#1C1B18] dark:border-[#312F2A] dark:bg-[#1C1B18] dark:text-[#C5C0B6] dark:hover:bg-[#262420] dark:hover:text-[#F2F0EB]"
           >
             <Settings2 size={14} />
             <span>{t('toolbar.schema')}</span>
@@ -119,7 +119,7 @@ export function CollectionToolbar({
           <button
             type="button"
             onClick={() => void onCreateObject()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1C1B18] px-3.5 py-1.5 text-xs font-medium text-white shadow-xs transition hover:bg-[#33312C]"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1C1B18] px-3.5 py-1.5 text-xs font-medium text-white shadow-xs transition hover:bg-[#33312C] dark:bg-[#F2F0EB] dark:text-[#1C1B18] dark:hover:bg-[#E0DDD6]"
           >
             <Plus size={14} />
             <span>{t('toolbar.newObject', { name: schema.name })}</span>
@@ -139,8 +139,8 @@ export function CollectionToolbar({
                 className={cn(
                   'group inline-flex items-center rounded-lg text-xs font-medium transition',
                   isActive
-                    ? 'bg-[#F2EFE9] text-[#1C1B18]'
-                    : 'text-[#6E6A61] hover:bg-[#FAF9F7] hover:text-[#1C1B18]',
+                    ? 'bg-[#F2EFE9] text-[#1C1B18] dark:bg-[#2C2A25] dark:text-[#F2F0EB]'
+                    : 'text-[#6E6A61] hover:bg-[#FAF9F7] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:bg-[#262420] dark:hover:text-[#F2F0EB]',
                 )}
               >
                 <button
@@ -162,7 +162,7 @@ export function CollectionToolbar({
                       e.stopPropagation();
                       void onDeleteView(view.id);
                     }}
-                    className="hidden pr-1.5 text-[#8C877C] hover:text-red-600 max-md:inline-flex md:group-hover:inline-flex"
+                    className="hidden pr-1.5 text-[#8C877C] hover:text-red-600 max-md:inline-flex md:group-hover:inline-flex dark:text-[#9E998E] dark:hover:text-red-400"
                     title={t('toolbar.deleteViewTitle', { name: view.name })}
                   >
                     <Trash2 size={11} />
@@ -176,7 +176,7 @@ export function CollectionToolbar({
             <Popover.Trigger asChild>
               <button
                 type="button"
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-[#6E6A61] hover:bg-[#FAF9F7] hover:text-[#1C1B18]"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-[#6E6A61] hover:bg-[#FAF9F7] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:bg-[#262420] dark:hover:text-[#F2F0EB]"
                 title={t('toolbar.addViewTitle')}
               >
                 <Plus size={13} />
@@ -187,7 +187,7 @@ export function CollectionToolbar({
               <Popover.Content
                 align="start"
                 sideOffset={6}
-                className="z-50 w-64 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-3 shadow-xl"
+                className="z-50 w-64 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-3 shadow-xl dark:border-[#312F2A] dark:bg-[#23221E]"
               >
                 <form
                   onSubmit={async (e) => {
@@ -199,7 +199,7 @@ export function CollectionToolbar({
                   }}
                   className="space-y-2.5"
                 >
-                  <div className="text-xs font-semibold text-[#1C1B18]">
+                  <div className="text-xs font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
                     {t('toolbar.createViewTitle')}
                   </div>
                   <input
@@ -208,7 +208,7 @@ export function CollectionToolbar({
                     value={newViewName}
                     onChange={(e) => setNewViewName(e.target.value)}
                     placeholder={t('toolbar.viewNamePlaceholder')}
-                    className="w-full rounded-lg border border-[#E7E5E0] px-2.5 py-1.5 text-xs focus:border-[#1C1B18] focus:outline-none"
+                    className="w-full rounded-lg border border-[#E7E5E0] px-2.5 py-1.5 text-xs focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:focus:border-[#F2F0EB]"
                   />
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
@@ -217,8 +217,8 @@ export function CollectionToolbar({
                       className={cn(
                         'flex items-center justify-center gap-1.5 rounded-lg border py-1.5 text-xs font-medium',
                         newViewLayout === 'table'
-                          ? 'border-[#1C1B18] bg-[#F9F8F6] text-[#1C1B18]'
-                          : 'border-[#E7E5E0] text-[#6E6A61]',
+                          ? 'border-[#1C1B18] bg-[#F9F8F6] text-[#1C1B18] dark:border-[#F2F0EB] dark:bg-[#161513] dark:text-[#F2F0EB]'
+                          : 'border-[#E7E5E0] text-[#6E6A61] dark:border-[#312F2A] dark:text-[#A39E93]',
                       )}
                     >
                       <Table2 size={13} />
@@ -230,8 +230,8 @@ export function CollectionToolbar({
                       className={cn(
                         'flex items-center justify-center gap-1.5 rounded-lg border py-1.5 text-xs font-medium',
                         newViewLayout === 'gallery'
-                          ? 'border-[#1C1B18] bg-[#F9F8F6] text-[#1C1B18]'
-                          : 'border-[#E7E5E0] text-[#6E6A61]',
+                          ? 'border-[#1C1B18] bg-[#F9F8F6] text-[#1C1B18] dark:border-[#F2F0EB] dark:bg-[#161513] dark:text-[#F2F0EB]'
+                          : 'border-[#E7E5E0] text-[#6E6A61] dark:border-[#312F2A] dark:text-[#A39E93]',
                       )}
                     >
                       <LayoutGrid size={13} />
@@ -240,7 +240,7 @@ export function CollectionToolbar({
                   </div>
                   <button
                     type="submit"
-                    className="w-full rounded-lg bg-[#1C1B18] py-1.5 text-xs font-medium text-white hover:bg-[#33312C]"
+                    className="w-full rounded-lg bg-[#1C1B18] py-1.5 text-xs font-medium text-white hover:bg-[#33312C] dark:bg-[#F2F0EB] dark:text-[#1C1B18] dark:hover:bg-[#E0DDD6]"
                   >
                     {t('toolbar.createViewBtn')}
                   </button>
@@ -253,7 +253,7 @@ export function CollectionToolbar({
         {/* Query & Layout Controls */}
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="inline-flex rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] p-0.5"
+            className="inline-flex rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] p-0.5 dark:border-[#312F2A] dark:bg-[#21201C]"
             role="group"
             aria-label={t('toolbar.layoutSwitcherAria')}
           >
@@ -263,8 +263,8 @@ export function CollectionToolbar({
               className={cn(
                 'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition',
                 activeView.layout === 'table'
-                  ? 'bg-white text-[#1C1B18] shadow-2xs'
-                  : 'text-[#6E6A61] hover:text-[#1C1B18]',
+                  ? 'bg-white text-[#1C1B18] shadow-2xs dark:bg-[#23221E] dark:text-[#F2F0EB]'
+                  : 'text-[#6E6A61] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:text-[#F2F0EB]',
               )}
               title={t('toolbar.tableTooltip')}
             >
@@ -277,8 +277,8 @@ export function CollectionToolbar({
               className={cn(
                 'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition',
                 activeView.layout === 'gallery'
-                  ? 'bg-white text-[#1C1B18] shadow-2xs'
-                  : 'text-[#6E6A61] hover:text-[#1C1B18]',
+                  ? 'bg-white text-[#1C1B18] shadow-2xs dark:bg-[#23221E] dark:text-[#F2F0EB]'
+                  : 'text-[#6E6A61] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:text-[#F2F0EB]',
               )}
               title={t('toolbar.galleryTooltip')}
             >
@@ -290,7 +290,7 @@ export function CollectionToolbar({
           <div className="relative">
             <Search
               size={13}
-              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8C877C]"
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8C877C] dark:text-[#9E998E]"
             />
             <input
               type="text"
@@ -299,7 +299,7 @@ export function CollectionToolbar({
               placeholder={t('toolbar.searchPlaceholder', {
                 name: schema.pluralName.toLowerCase(),
               })}
-              className="h-7 w-44 max-md:w-40 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] pr-2.5 pl-7 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:bg-white focus:outline-none"
+              className="h-7 w-44 max-md:w-40 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] pr-2.5 pl-7 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:bg-white focus:outline-none dark:border-[#312F2A] dark:bg-[#21201C] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB] dark:focus:bg-[#1C1B18]"
             />
           </div>
 
@@ -323,7 +323,7 @@ export function CollectionToolbar({
               <Popover.Trigger asChild>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E5E0] bg-white px-2.5 py-1 text-xs font-medium text-[#4A4740] transition hover:bg-[#F9F8F6]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E5E0] bg-white px-2.5 py-1 text-xs font-medium text-[#4A4740] transition hover:bg-[#F9F8F6] dark:border-[#312F2A] dark:bg-[#1C1B18] dark:text-[#C5C0B6] dark:hover:bg-[#262420]"
                 >
                   <Columns3 size={13} />
                   <span>{t('toolbar.columns')}</span>
@@ -333,9 +333,9 @@ export function CollectionToolbar({
                 <Popover.Content
                   align="end"
                   sideOffset={6}
-                  className="z-50 w-56 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-2.5 shadow-xl"
+                  className="z-50 w-56 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-2.5 shadow-xl dark:border-[#312F2A] dark:bg-[#23221E]"
                 >
-                  <div className="mb-1.5 px-1 text-[11px] font-semibold text-[#6E6A61] uppercase">
+                  <div className="mb-1.5 px-1 text-[11px] font-semibold text-[#6E6A61] uppercase dark:text-[#A39E93]">
                     {t('toolbar.visibleColumns')}
                   </div>
                   <div className="max-h-60 space-y-1 overflow-y-auto">
@@ -344,14 +344,14 @@ export function CollectionToolbar({
                       return (
                         <label
                           key={prop.id}
-                          className="flex cursor-pointer items-center justify-between rounded-md px-2 py-1 text-xs hover:bg-[#F9F8F6]"
+                          className="flex cursor-pointer items-center justify-between rounded-md px-2 py-1 text-xs hover:bg-[#F9F8F6] dark:hover:bg-[#262420]"
                         >
-                          <span className="truncate text-[#1C1B18]">{prop.name}</span>
+                          <span className="truncate text-[#1C1B18] dark:text-[#F2F0EB]">{prop.name}</span>
                           <input
                             type="checkbox"
                             checked={visible}
                             onChange={() => toggleColumnVisibility(prop.id)}
-                            className="rounded border-[#D5D1C8]"
+                            className="rounded border-[#D5D1C8] dark:border-[#46433C]"
                           />
                         </label>
                       );

@@ -20,8 +20,8 @@ export function CheckboxCell({
         className={cn(
           'inline-flex h-4 w-4 items-center justify-center rounded border',
           checked
-            ? 'border-[#1C1B18] bg-[#1C1B18] text-white'
-            : 'border-[#D5D1C8] bg-white',
+            ? 'border-[#1C1B18] bg-[#1C1B18] text-white dark:border-[#F2F0EB] dark:bg-[#F2F0EB] dark:text-[#1C1B18]'
+            : 'border-[#D5D1C8] bg-white dark:border-[#46433C] dark:bg-[#1C1B18]',
         )}
       >
         {checked && <Check size={11} strokeWidth={2.5} />}
@@ -40,10 +40,10 @@ export function CheckboxCell({
         checked={checked}
         onCheckedChange={(next) => onChange(next === true)}
         className={cn(
-          'flex h-4 w-4 items-center justify-center rounded border transition focus:outline-none focus:ring-2 focus:ring-[#1C1B18]/20',
+          'flex h-4 w-4 items-center justify-center rounded border transition focus:outline-none focus:ring-2 focus:ring-[#1C1B18]/20 dark:focus:ring-[#F2F0EB]/25',
           checked
-            ? 'border-[#1C1B18] bg-[#1C1B18] text-white'
-            : 'border-[#C9C3B8] bg-white hover:border-[#8C877C]',
+            ? 'border-[#1C1B18] bg-[#1C1B18] text-white dark:border-[#F2F0EB] dark:bg-[#F2F0EB] dark:text-[#1C1B18]'
+            : 'border-[#C9C3B8] bg-white hover:border-[#8C877C] dark:border-[#46433C] dark:bg-[#1C1B18] dark:hover:border-[#6B675E]',
         )}
         aria-label={t('cells.toggleCheckbox')}
       >

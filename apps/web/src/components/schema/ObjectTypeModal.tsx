@@ -168,24 +168,24 @@ export function ObjectTypeModal() {
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[1px]" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[88dvh] w-[94vw] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-[#E7E5E0] bg-white shadow-2xl focus:outline-none max-md:inset-0 max-md:h-auto max-md:max-h-none max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:border-0">
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[1px] dark:bg-black/60" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[88dvh] w-[94vw] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-[#E7E5E0] bg-white shadow-2xl focus:outline-none max-md:inset-0 max-md:h-auto max-md:max-h-none max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:border-0 dark:border-[#312F2A] dark:bg-[#23221E]">
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-[#E7E5E0] px-4 py-4 md:px-6">
+          <div className="flex items-center justify-between border-b border-[#E7E5E0] px-4 py-4 md:px-6 dark:border-[#312F2A]">
             <div className="flex items-center gap-2.5">
               <div
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E7E5E0]"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E7E5E0] dark:border-[#312F2A]"
                 style={{ backgroundColor: `${color}15` }}
               >
                 <ObjectIcon icon={icon} color={color} size={19} />
               </div>
               <div>
-                <Dialog.Title className="text-base font-semibold text-[#1C1B18]">
+                <Dialog.Title className="text-base font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
                   {isEditing
                     ? t('schemaModal.configureTitle', { name: editingType?.name ?? '' })
                     : t('schemaModal.newTitle')}
                 </Dialog.Title>
-                <Dialog.Description className="text-xs text-[#6E6A61]">
+                <Dialog.Description className="text-xs text-[#6E6A61] dark:text-[#A39E93]">
                   {t('schemaModal.subtitle')}
                 </Dialog.Description>
               </div>
@@ -193,7 +193,7 @@ export function ObjectTypeModal() {
             <Dialog.Close asChild>
               <button
                 type="button"
-                className="rounded-lg p-1.5 text-[#6E6A61] hover:bg-[#F2EFE9] hover:text-[#1C1B18]"
+                className="rounded-lg p-1.5 text-[#6E6A61] hover:bg-[#F2EFE9] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:bg-[#2C2A25] dark:hover:text-[#F2F0EB]"
                 aria-label={t('common.close')}
               >
                 <X size={18} />
@@ -206,7 +206,7 @@ export function ObjectTypeModal() {
             {/* Names */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
+                <label className="mb-1 block text-xs font-medium text-[#6E6A61] dark:text-[#A39E93]">
                   {t('schemaModal.singularName')}
                 </label>
                 <input
@@ -216,11 +216,11 @@ export function ObjectTypeModal() {
                   value={name}
                   onChange={(e) => handleNameChange(e.target.value)}
                   placeholder={t('schemaModal.singularPlaceholder')}
-                  className="w-full rounded-lg border border-[#E7E5E0] px-3 py-2 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+                  className="w-full rounded-lg border border-[#E7E5E0] px-3 py-2 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
+                <label className="mb-1 block text-xs font-medium text-[#6E6A61] dark:text-[#A39E93]">
                   {t('schemaModal.pluralName')}
                 </label>
                 <input
@@ -231,13 +231,13 @@ export function ObjectTypeModal() {
                     setPluralName(e.target.value);
                   }}
                   placeholder={t('schemaModal.pluralPlaceholder')}
-                  className="w-full rounded-lg border border-[#E7E5E0] px-3 py-2 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+                  className="w-full rounded-lg border border-[#E7E5E0] px-3 py-2 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#6E6A61]">
+              <label className="mb-1 block text-xs font-medium text-[#6E6A61] dark:text-[#A39E93]">
                 {t('schemaModal.description')}
               </label>
               <input
@@ -245,14 +245,14 @@ export function ObjectTypeModal() {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder={t('schemaModal.descriptionPlaceholder')}
-                className="w-full rounded-lg border border-[#E7E5E0] px-3 py-2 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+                className="w-full rounded-lg border border-[#E7E5E0] px-3 py-2 text-sm text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
               />
             </div>
 
             {/* Color & Icon */}
-            <div className="space-y-3 rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-3.5">
+            <div className="space-y-3 rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-3.5 dark:border-[#312F2A] dark:bg-[#21201C]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#6E6A61]">
+                <span className="text-xs font-medium text-[#6E6A61] dark:text-[#A39E93]">
                   {t('schemaModal.themeColor')}
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -264,7 +264,7 @@ export function ObjectTypeModal() {
                       className={cn(
                         'h-5 w-5 rounded-full transition',
                         color === swatch
-                          ? 'ring-2 ring-[#1C1B18] ring-offset-2'
+                          ? 'ring-2 ring-[#1C1B18] ring-offset-2 dark:ring-[#F2F0EB]'
                           : 'hover:scale-110',
                       )}
                       style={{ backgroundColor: swatch }}
@@ -276,7 +276,7 @@ export function ObjectTypeModal() {
 
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <span className="text-xs font-medium text-[#6E6A61]">
+                  <span className="text-xs font-medium text-[#6E6A61] dark:text-[#A39E93]">
                     {t('schemaModal.iconLabel')}
                   </span>
                   <input
@@ -284,7 +284,7 @@ export function ObjectTypeModal() {
                     value={icon}
                     onChange={(e) => setIcon(e.target.value)}
                     placeholder={t('schemaModal.iconPlaceholder')}
-                    className="w-28 rounded border border-[#E7E5E0] bg-white px-2 py-0.5 text-center text-xs focus:border-[#1C1B18] focus:outline-none"
+                    className="w-28 rounded border border-[#E7E5E0] bg-white px-2 py-0.5 text-center text-xs focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:bg-[#1C1B18] dark:focus:border-[#F2F0EB]"
                   />
                 </div>
                 <div className="flex flex-wrap gap-1">
@@ -296,7 +296,7 @@ export function ObjectTypeModal() {
                       className={cn(
                         'flex h-7 w-7 items-center justify-center rounded-md text-sm transition',
                         icon === em
-                          ? 'bg-white shadow-xs ring-1 ring-[#1C1B18]'
+                          ? 'bg-white shadow-xs ring-1 ring-[#1C1B18] dark:bg-[#1C1B18] dark:ring-[#F2F0EB]'
                           : 'hover:bg-white/80',
                       )}
                     >
@@ -311,7 +311,7 @@ export function ObjectTypeModal() {
                       className={cn(
                         'flex h-7 w-7 items-center justify-center rounded-md transition',
                         icon === iconName
-                          ? 'bg-white shadow-xs ring-1 ring-[#1C1B18]'
+                          ? 'bg-white shadow-xs ring-1 ring-[#1C1B18] dark:bg-[#1C1B18] dark:ring-[#F2F0EB]'
                           : 'hover:bg-white/80',
                       )}
                       title={iconName}
@@ -327,10 +327,10 @@ export function ObjectTypeModal() {
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-semibold text-[#1C1B18]">
+                  <h3 className="text-sm font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
                     {t('schemaModal.propertiesHeading', { count: properties.length })}
                   </h3>
-                  <p className="text-xs text-[#6E6A61]">
+                  <p className="text-xs text-[#6E6A61] dark:text-[#A39E93]">
                     {t('schemaModal.propertiesSubheading')}
                   </p>
                 </div>
@@ -346,7 +346,7 @@ export function ObjectTypeModal() {
                     trigger={
                       <button
                         type="button"
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E7E5E0] bg-[#F9F8F6] px-2.5 py-1.5 text-xs font-medium text-[#1C1B18] transition hover:bg-[#EFECE6]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E7E5E0] bg-[#F9F8F6] px-2.5 py-1.5 text-xs font-medium text-[#1C1B18] transition hover:bg-[#EFECE6] dark:border-[#312F2A] dark:bg-[#161513] dark:text-[#F2F0EB] dark:hover:bg-[#2E2C27]"
                       >
                         <Plus size={14} />
                         <span>{t('schemaModal.addProperty')}</span>
@@ -360,7 +360,7 @@ export function ObjectTypeModal() {
                       setAddingDraftProp(true);
                       setEditingDraftPropId(null);
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#E7E5E0] bg-[#F9F8F6] px-2.5 py-1.5 text-xs font-medium text-[#1C1B18] transition hover:bg-[#EFECE6]"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#E7E5E0] bg-[#F9F8F6] px-2.5 py-1.5 text-xs font-medium text-[#1C1B18] transition hover:bg-[#EFECE6] dark:border-[#312F2A] dark:bg-[#161513] dark:text-[#F2F0EB] dark:hover:bg-[#2E2C27]"
                   >
                     <Plus size={14} />
                     <span>{t('schemaModal.addProperty')}</span>
@@ -369,7 +369,7 @@ export function ObjectTypeModal() {
               </div>
 
               {addingDraftProp && !isEditing && (
-                <div className="mb-3 rounded-xl border border-[#1C1B18]/20 bg-[#FAF9F7] p-3.5">
+                <div className="mb-3 rounded-xl border border-[#1C1B18]/20 bg-[#FAF9F7] p-3.5 dark:bg-[#21201C]">
                   <PropertyConfigForm
                     onSave={(prop) => {
                       setDraftProperties((prev) => [
@@ -383,9 +383,9 @@ export function ObjectTypeModal() {
                 </div>
               )}
 
-              <div className="divide-y divide-[#EFECE6] rounded-xl border border-[#E7E5E0]">
+              <div className="divide-y divide-[#EFECE6] rounded-xl border border-[#E7E5E0] dark:divide-[#2A2824] dark:border-[#312F2A]">
                 {properties.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-[#8C877C]">
+                  <div className="p-6 text-center text-xs text-[#8C877C] dark:text-[#9E998E]">
                     {t('schemaModal.noProperties')}
                   </div>
                 ) : (
@@ -396,7 +396,7 @@ export function ObjectTypeModal() {
 
                     if (isEditingDraft) {
                       return (
-                        <div key={prop.id} className="bg-[#FAF9F7] p-3.5">
+                        <div key={prop.id} className="bg-[#FAF9F7] p-3.5 dark:bg-[#21201C]">
                           <PropertyConfigForm
                             existingProperty={prop}
                             onSave={(updated) => {
@@ -414,14 +414,14 @@ export function ObjectTypeModal() {
                     return (
                       <div
                         key={prop.id}
-                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 hover:bg-[#FAF9F7]"
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 hover:bg-[#FAF9F7] dark:hover:bg-[#262420]"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <TypeIcon size={14} className="shrink-0 text-[#6E6A61]" />
-                          <span className="truncate text-sm font-medium text-[#1C1B18]">
+                          <TypeIcon size={14} className="shrink-0 text-[#6E6A61] dark:text-[#A39E93]" />
+                          <span className="truncate text-sm font-medium text-[#1C1B18] dark:text-[#F2F0EB]">
                             {prop.name}
                           </span>
-                          <span className="rounded bg-[#F2EFE9] px-1.5 py-0.5 text-[11px] text-[#6E6A61]">
+                          <span className="rounded bg-[#F2EFE9] px-1.5 py-0.5 text-[11px] text-[#6E6A61] dark:bg-[#2C2A25] dark:text-[#A39E93]">
                             {t(`propertyTypes.${prop.type}`)}
                           </span>
                         </div>
@@ -433,8 +433,8 @@ export function ObjectTypeModal() {
                             className={cn(
                               'rounded p-1 transition',
                               prop.isVisibleInCard
-                                ? 'text-amber-600 hover:bg-amber-50'
-                                : 'text-[#A8A296] hover:bg-[#EFECE6]',
+                                ? 'text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                                : 'text-[#A8A296] hover:bg-[#EFECE6] dark:text-[#6B675E] dark:hover:bg-[#2E2C27]',
                             )}
                             title={
                               prop.isVisibleInCard
@@ -449,7 +449,7 @@ export function ObjectTypeModal() {
                             type="button"
                             disabled={idx === 0}
                             onClick={() => moveProperty(idx, -1)}
-                            className="rounded p-1 text-[#6E6A61] hover:bg-[#EFECE6] disabled:opacity-30"
+                            className="rounded p-1 text-[#6E6A61] hover:bg-[#EFECE6] disabled:opacity-30 dark:text-[#A39E93] dark:hover:bg-[#2E2C27]"
                             title={t('schemaModal.moveUp')}
                           >
                             <ArrowUp size={13} />
@@ -458,7 +458,7 @@ export function ObjectTypeModal() {
                             type="button"
                             disabled={idx === properties.length - 1}
                             onClick={() => moveProperty(idx, 1)}
-                            className="rounded p-1 text-[#6E6A61] hover:bg-[#EFECE6] disabled:opacity-30"
+                            className="rounded p-1 text-[#6E6A61] hover:bg-[#EFECE6] disabled:opacity-30 dark:text-[#A39E93] dark:hover:bg-[#2E2C27]"
                             title={t('schemaModal.moveDown')}
                           >
                             <ArrowDown size={13} />
@@ -481,7 +481,7 @@ export function ObjectTypeModal() {
                               trigger={
                                 <button
                                   type="button"
-                                  className="rounded p-1 text-[#6E6A61] hover:bg-[#EFECE6] hover:text-[#1C1B18]"
+                                  className="rounded p-1 text-[#6E6A61] hover:bg-[#EFECE6] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:bg-[#2E2C27] dark:hover:text-[#F2F0EB]"
                                   title={t('schemaModal.editProperty')}
                                 >
                                   <Pencil size={13} />
@@ -492,7 +492,7 @@ export function ObjectTypeModal() {
                             <button
                               type="button"
                               onClick={() => setEditingDraftPropId(prop.id)}
-                              className="rounded p-1 text-[#6E6A61] hover:bg-[#EFECE6] hover:text-[#1C1B18]"
+                              className="rounded p-1 text-[#6E6A61] hover:bg-[#EFECE6] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:bg-[#2E2C27] dark:hover:text-[#F2F0EB]"
                               title={t('schemaModal.editProperty')}
                             >
                               <Pencil size={13} />
@@ -510,7 +510,7 @@ export function ObjectTypeModal() {
                                 );
                               }
                             }}
-                            className="rounded p-1 text-[#8C877C] hover:bg-red-50 hover:text-red-600"
+                            className="rounded p-1 text-[#8C877C] hover:bg-red-50 hover:text-red-600 dark:text-[#9E998E] dark:hover:bg-red-950/40 dark:hover:text-red-400"
                             title={t('schemaModal.deleteProperty')}
                           >
                             <Trash2 size={13} />
@@ -525,18 +525,18 @@ export function ObjectTypeModal() {
           </div>
 
           {/* Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E5E0] bg-[#FAF9F7] px-4 py-3.5 md:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E5E0] bg-[#FAF9F7] px-4 py-3.5 md:px-6 dark:border-[#312F2A] dark:bg-[#21201C]">
             {isEditing && !editingType?.isSystem ? (
               <button
                 type="button"
                 onClick={() => setConfirmDeleteType(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
               >
                 <Trash2 size={14} />
                 <span>{t('schemaModal.deleteType')}</span>
               </button>
             ) : (
-              <span className="text-xs text-[#8C877C]">
+              <span className="text-xs text-[#8C877C] dark:text-[#9E998E]">
                 {editingType?.isSystem ? t('schemaModal.systemTypeHint') : ''}
               </span>
             )}
@@ -545,7 +545,7 @@ export function ObjectTypeModal() {
               <button
                 type="button"
                 onClick={closeSchemaModal}
-                className="rounded-lg border border-[#E7E5E0] bg-white px-3.5 py-1.5 text-sm font-medium text-[#1C1B18] hover:bg-[#F9F8F6]"
+                className="rounded-lg border border-[#E7E5E0] bg-white px-3.5 py-1.5 text-sm font-medium text-[#1C1B18] hover:bg-[#F9F8F6] dark:border-[#312F2A] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:hover:bg-[#262420]"
               >
                 {t('common.cancel')}
               </button>
@@ -553,7 +553,7 @@ export function ObjectTypeModal() {
                 type="button"
                 onClick={() => void handleSaveTypeMetadata()}
                 disabled={saving || !name.trim()}
-                className="rounded-lg bg-[#1C1B18] px-4 py-1.5 text-sm font-medium text-white transition hover:bg-[#33312C] disabled:opacity-50"
+                className="rounded-lg bg-[#1C1B18] px-4 py-1.5 text-sm font-medium text-white transition hover:bg-[#33312C] disabled:opacity-50 dark:bg-[#F2F0EB] dark:text-[#1C1B18] dark:hover:bg-[#E0DDD6]"
               >
                 {saving
                   ? t('common.saving')

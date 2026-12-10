@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "react-day-picker/style.css";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   :root {
     --bg-sidebar: #f9f8f6;
@@ -13,6 +15,19 @@
     --text-muted: #6e6a61;
     --text-faint: #9e998e;
     --accent-amber: #d97706;
+  }
+
+  .dark {
+    --bg-sidebar: #161513;
+    --bg-canvas: #1c1b18;
+    --bg-elevated: #23221e;
+    --bg-hover: #2c2a25;
+    --border-subtle: #312f2a;
+    --border-strong: #46433c;
+    --text-primary: #f2f0eb;
+    --text-muted: #a39e93;
+    --text-faint: #7d786e;
+    --accent-amber: #f59e0b;
   }
 
   html,
@@ -31,6 +46,15 @@
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior: none;
   }
+}
+
+/* Suppress per-component hover/color transitions during atomic theme switches
+   so buttons/pills/cards never lag behind the canvas and flicker. */
+.theme-switching,
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
 }
 
 /* Smooth thin scrollbars matching Capacities studio aesthetic */
@@ -52,6 +76,14 @@
   background: rgba(110, 106, 97, 0.38);
 }
 
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(180, 174, 162, 0.2);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(180, 174, 162, 0.36);
+}
+
 /* react-day-picker theme alignment */
 .rdp-root {
   --rdp-accent-color: #1c1b18;
@@ -61,4 +93,390 @@
   --rdp-day_button-height: 30px;
   --rdp-day_button-width: 30px;
   font-size: 13px;
+}
+
+.dark .rdp-root {
+  --rdp-accent-color: #f2f0eb;
+  --rdp-accent-background-color: #2e2c27;
+  --rdp-today-color: #f59e0b;
+  --rdp-outside-opacity: 0.4;
+  color: #f2f0eb;
+}
+
+.dark .rdp-selected .rdp-day_button {
+  background-color: #f2f0eb;
+  color: #1c1b18;
+}
+
+/* Cortix WYSIWYG Markdown Editor (.cortix-md) */
+.cortix-md {
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.cortix-md > *:first-child {
+  margin-top: 0;
+}
+
+.cortix-md > *:last-child {
+  margin-bottom: 0;
+}
+
+.cortix-md p {
+  margin: 0.45em 0;
+  line-height: 1.7;
+}
+
+.cortix-md p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #a8a296;
+  pointer-events: none;
+  height: 0;
+}
+
+.dark .cortix-md p.is-editor-empty:first-child::before {
+  color: #6b675e;
+}
+
+.cortix-md h1 {
+  margin: 1.15em 0 0.45em;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.cortix-md h2 {
+  margin: 1.05em 0 0.4em;
+  font-size: 1.2rem;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.cortix-md h3 {
+  margin: 0.9em 0 0.35em;
+  font-size: 1.02rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.cortix-md strong {
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.cortix-md em {
+  font-style: italic;
+}
+
+.cortix-md s {
+  text-decoration: line-through;
+  color: #8c877c;
+}
+
+.cortix-md a {
+  color: #0369a1;
+  text-decoration: underline;
+  text-decoration-color: rgba(56, 189, 248, 0.7);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.cortix-md a:hover {
+  color: #075985;
+}
+
+.dark .cortix-md a {
+  color: #38bdf8;
+  text-decoration-color: rgba(56, 189, 248, 0.55);
+}
+
+.dark .cortix-md a:hover {
+  color: #7dd3fc;
+}
+
+.cortix-md code {
+  border-radius: 0.3rem;
+  border: 1px solid #ece8e1;
+  background-color: #f6f4ef;
+  padding: 0.12em 0.35em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.86em;
+  color: #1c1b18;
+}
+
+.dark .cortix-md code {
+  border-color: #35332d;
+  background-color: #252420;
+  color: #f2f0eb;
+}
+
+.cortix-md pre {
+  margin: 0.75em 0;
+  overflow-x: auto;
+  border-radius: 0.65rem;
+  border: 1px solid #e7e5e0;
+  background-color: #faf9f7;
+  padding: 0.8rem 1rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: #1c1b18;
+}
+
+.dark .cortix-md pre {
+  border-color: #312f2a;
+  background-color: #161513;
+  color: #e6e2d9;
+}
+
+.cortix-md pre code {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+}
+
+.cortix-md blockquote {
+  margin: 0.75em 0;
+  border-left: 3px solid #d5d1c8;
+  background-color: #faf9f7;
+  border-radius: 0 0.5rem 0.5rem 0;
+  padding: 0.45rem 0.85rem;
+  color: #57534e;
+}
+
+.dark .cortix-md blockquote {
+  border-left-color: #4a473f;
+  background-color: #21201c;
+  color: #b8b3a8;
+}
+
+.cortix-md blockquote p {
+  margin: 0.25em 0;
+}
+
+.cortix-md ul {
+  margin: 0.5em 0;
+  padding-left: 1.4rem;
+  list-style-type: disc;
+}
+
+.cortix-md ol {
+  margin: 0.5em 0;
+  padding-left: 1.4rem;
+  list-style-type: decimal;
+}
+
+.cortix-md li {
+  margin: 0.2em 0;
+}
+
+.cortix-md li > p {
+  margin: 0.15em 0;
+}
+
+.cortix-md ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.1rem;
+}
+
+.cortix-md ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.35em 0;
+}
+
+.cortix-md ul[data-type="taskList"] li > label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.7em;
+  flex-shrink: 0;
+  user-select: none;
+  cursor: pointer;
+}
+
+.cortix-md ul[data-type="taskList"] li > label .cortix-task-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  cursor: pointer;
+  color: #a8a296;
+  transition: transform 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.cortix-md ul[data-type="taskList"] li > label .cortix-task-toggle:hover {
+  color: #d97706;
+  background-color: rgba(217, 119, 6, 0.08);
+}
+
+.dark .cortix-md ul[data-type="taskList"] li > label .cortix-task-toggle {
+  color: #7d786e;
+}
+
+.dark .cortix-md ul[data-type="taskList"] li > label .cortix-task-toggle:hover {
+  color: #f59e0b;
+  background-color: rgba(245, 158, 11, 0.14);
+}
+
+.cortix-md ul[data-type="taskList"] li > label .cortix-task-toggle[data-status="in_progress"] {
+  color: #d97706;
+}
+
+.dark .cortix-md ul[data-type="taskList"] li > label .cortix-task-toggle[data-status="in_progress"] {
+  color: #f59e0b;
+}
+
+.cortix-md ul[data-type="taskList"] li > label .cortix-task-toggle[data-status="done"] {
+  color: #10b981;
+}
+
+.cortix-md ul[data-type="taskList"] li > label .cortix-task-toggle[data-status="done"]:hover {
+  color: #059669;
+  background-color: rgba(16, 185, 129, 0.1);
+}
+
+.dark .cortix-md ul[data-type="taskList"] li > label .cortix-task-toggle[data-status="done"] {
+  color: #34d399;
+}
+
+.dark .cortix-md ul[data-type="taskList"] li > label .cortix-task-toggle[data-status="done"]:hover {
+  color: #6ee7b7;
+  background-color: rgba(52, 211, 153, 0.14);
+}
+
+.cortix-md ul[data-type="taskList"] li > label .cortix-task-toggle.cortix-task-pulse {
+  animation: cortix-task-pulse 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cortix-md ul[data-type="taskList"] li > label .cortix-task-toggle.cortix-task-pop {
+  animation: cortix-task-pop 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cortix-task-pulse {
+  0% {
+    transform: scale(0.84);
+  }
+  55% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes cortix-task-pop {
+  0% {
+    transform: scale(0.75);
+  }
+  45% {
+    transform: scale(1.28);
+  }
+  75% {
+    transform: scale(0.95);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.cortix-md ul[data-type="taskList"] li > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.cortix-md ul[data-type="taskList"] li > div > p {
+  margin: 0.15em 0;
+}
+
+.cortix-md ul[data-type="taskList"] li > div > p:first-child {
+  margin-top: 0;
+}
+
+.cortix-md ul[data-type="taskList"] li > div > p:last-child {
+  margin-bottom: 0;
+}
+
+.cortix-md ul[data-type="taskList"] ul[data-type="taskList"] {
+  margin: 0.25em 0 0;
+  padding-left: 0.25rem;
+}
+
+.cortix-md ul[data-type="taskList"] li[data-status="done"] > div,
+.cortix-md ul[data-type="taskList"] li[data-checked="true"] > div {
+  color: #8c877c;
+  text-decoration: line-through;
+}
+
+.cortix-md hr {
+  margin: 1rem 0;
+  border: 0;
+  border-top: 1px solid #e7e5e0;
+}
+
+.dark .cortix-md hr {
+  border-top-color: #312f2a;
+}
+
+.cortix-md table {
+  margin: 0.85em 0;
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  font-size: 0.84rem;
+}
+
+.cortix-md th,
+.cortix-md td {
+  min-width: 80px;
+  border: 1px solid #e7e5e0;
+  padding: 0.42rem 0.65rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.dark .cortix-md th,
+.dark .cortix-md td {
+  border-color: #312f2a;
+}
+
+.cortix-md th {
+  background-color: #faf9f7;
+  font-weight: 600;
+  color: #1c1b18;
+}
+
+.dark .cortix-md th {
+  background-color: #21201c;
+  color: #f2f0eb;
+}
+
+.cortix-md td > p,
+.cortix-md th > p {
+  margin: 0;
+}
+
+.cortix-md .selectedCell {
+  background-color: rgba(217, 119, 6, 0.1);
+}
+
+.dark .cortix-md .selectedCell {
+  background-color: rgba(245, 158, 11, 0.16);
 }

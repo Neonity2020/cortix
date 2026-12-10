@@ -47,4 +47,11 @@ describe('noteLinks', () => {
     expect(links).toHaveLength(1);
     expect(links[0]?.href).toBe('https://example.com/');
   });
+
+  it('ignores Markdown image embeds when extracting clickable links', () => {
+    const input =
+      '![Shot](attachments/shot.png) and ![Remote](https://example.com/pic.png) plus [Site](https://example.com/docs)';
+    const links = extractUniqueNoteLinks(input);
+    expect(links.map((l) => l.href)).toEqual(['https://example.com/docs']);
+  });
 });

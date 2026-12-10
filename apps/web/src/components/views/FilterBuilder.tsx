@@ -59,7 +59,7 @@ function RelationFilterValuePicker({
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="h-7 min-w-[120px] flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+      className="h-7 min-w-[120px] flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
     >
       <option value="">{t('filter.selectObject')}</option>
       {options.map((o) => (
@@ -93,7 +93,7 @@ function FilterValueInput({
       <select
         value={rule.value === true ? 'true' : 'false'}
         onChange={(e) => onChange(e.target.value === 'true')}
-        className="h-7 min-w-[100px] flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+        className="h-7 min-w-[100px] flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
       >
         <option value="true">{t('filter.checked')}</option>
         <option value="false">{t('filter.unchecked')}</option>
@@ -109,7 +109,7 @@ function FilterValueInput({
       <select
         value={typeof rule.value === 'string' ? rule.value : ''}
         onChange={(e) => onChange(e.target.value)}
-        className="h-7 min-w-[120px] flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+        className="h-7 min-w-[120px] flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
       >
         <option value="">{t('filter.selectOption')}</option>
         {options.map((opt) => (
@@ -141,7 +141,7 @@ function FilterValueInput({
         value={rule.value === undefined || rule.value === null ? '' : String(rule.value)}
         onChange={(e) => onChange(e.target.value)}
         placeholder={t('filter.valuePlaceholder')}
-        className="h-7 w-24 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+        className="h-7 w-24 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
       />
     );
   }
@@ -152,7 +152,7 @@ function FilterValueInput({
         type="date"
         value={typeof rule.value === 'string' ? rule.value.slice(0, 10) : ''}
         onChange={(e) => onChange(e.target.value)}
-        className="h-7 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+        className="h-7 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
       />
     );
   }
@@ -163,7 +163,7 @@ function FilterValueInput({
       value={typeof rule.value === 'string' ? rule.value : ''}
       onChange={(e) => onChange(e.target.value)}
       placeholder={t('filter.valuePlaceholder')}
-      className="h-7 min-w-[110px] flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+      className="h-7 min-w-[110px] flex-1 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
     />
   );
 }
@@ -213,14 +213,14 @@ export function FilterBuilder({
           className={cn(
             'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition',
             filters.length > 0
-              ? 'border-amber-300 bg-amber-50 text-amber-900'
-              : 'border-[#E7E5E0] bg-white text-[#4A4740] hover:bg-[#F9F8F6]',
+              ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+              : 'border-[#E7E5E0] bg-white text-[#4A4740] hover:bg-[#F9F8F6] dark:border-[#312F2A] dark:bg-[#1C1B18] dark:text-[#C5C0B6] dark:hover:bg-[#262420]',
           )}
         >
           <Filter size={13} />
           <span>{t('filter.label')}</span>
           {filters.length > 0 && (
-            <span className="rounded-full bg-amber-200/80 px-1.5 text-[10px] font-semibold">
+            <span className="rounded-full bg-amber-200/80 px-1.5 text-[10px] font-semibold dark:bg-amber-900/70">
               {filters.length}
             </span>
           )}
@@ -231,21 +231,21 @@ export function FilterBuilder({
         <Popover.Content
           align="start"
           sideOffset={6}
-          className="z-50 w-[520px] max-w-[94vw] rounded-xl border border-[#E7E5E0] bg-white p-3.5 shadow-xl"
+          className="z-50 w-[520px] max-w-[94vw] rounded-xl border border-[#E7E5E0] bg-white p-3.5 shadow-xl dark:border-[#312F2A] dark:bg-[#23221E]"
         >
           <div className="mb-2.5 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-[#1C1B18]">{t('filter.heading')}</span>
+              <span className="text-xs font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">{t('filter.heading')}</span>
               {filters.length > 1 && (
-                <div className="inline-flex rounded-md border border-[#E7E5E0] bg-[#FAF9F7] p-0.5 text-[11px]">
+                <div className="inline-flex rounded-md border border-[#E7E5E0] bg-[#FAF9F7] p-0.5 text-[11px] dark:border-[#312F2A] dark:bg-[#21201C]">
                   <button
                     type="button"
                     onClick={() => onChange(filters, 'and')}
                     className={cn(
                       'rounded px-2 py-0.5 font-medium transition',
                       conjunction === 'and'
-                        ? 'bg-white text-[#1C1B18] shadow-2xs'
-                        : 'text-[#6E6A61]',
+                        ? 'bg-white text-[#1C1B18] shadow-2xs dark:bg-[#23221E] dark:text-[#F2F0EB]'
+                        : 'text-[#6E6A61] dark:text-[#A39E93]',
                     )}
                   >
                     {t('common.and')}
@@ -256,8 +256,8 @@ export function FilterBuilder({
                     className={cn(
                       'rounded px-2 py-0.5 font-medium transition',
                       conjunction === 'or'
-                        ? 'bg-white text-[#1C1B18] shadow-2xs'
-                        : 'text-[#6E6A61]',
+                        ? 'bg-white text-[#1C1B18] shadow-2xs dark:bg-[#23221E] dark:text-[#F2F0EB]'
+                        : 'text-[#6E6A61] dark:text-[#A39E93]',
                     )}
                   >
                     {t('common.or')}
@@ -270,7 +270,7 @@ export function FilterBuilder({
               <button
                 type="button"
                 onClick={() => onChange([], conjunction)}
-                className="inline-flex items-center gap-1 text-[11px] text-[#6E6A61] hover:text-red-600"
+                className="inline-flex items-center gap-1 text-[11px] text-[#6E6A61] hover:text-red-600 dark:text-[#A39E93] dark:hover:text-red-400"
               >
                 <X size={12} />
                 {t('common.clearAll')}
@@ -280,7 +280,7 @@ export function FilterBuilder({
 
           <div className="space-y-2">
             {filters.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[#E7E5E0] py-4 text-center text-xs text-[#8C877C]">
+              <div className="rounded-lg border border-dashed border-[#E7E5E0] py-4 text-center text-xs text-[#8C877C] dark:border-[#312F2A] dark:text-[#9E998E]">
                 {t('filter.empty')}
               </div>
             ) : (
@@ -291,7 +291,7 @@ export function FilterBuilder({
 
                 return (
                   <div key={rule.id} className="flex flex-wrap items-center gap-1.5">
-                    <span className="w-14 shrink-0 text-[11px] font-medium text-[#8C877C]">
+                    <span className="w-14 shrink-0 text-[11px] font-medium text-[#8C877C] dark:text-[#9E998E]">
                       {index === 0
                         ? t('common.where')
                         : conjunction === 'and'
@@ -311,7 +311,7 @@ export function FilterBuilder({
                           value: nextKind === 'checkbox' ? true : '',
                         });
                       }}
-                      className="h-7 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+                      className="h-7 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
                     >
                       <option value="title">{t('common.title')}</option>
                       {schema.properties.map((p) => (
@@ -330,7 +330,7 @@ export function FilterBuilder({
                           operator: e.target.value as FilterOperator,
                         })
                       }
-                      className="h-7 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none"
+                      className="h-7 rounded-md border border-[#E7E5E0] bg-white px-2 text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#312F2A] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
                     >
                       {operators.map((op) => (
                         <option key={op.value} value={op.value}>
@@ -349,7 +349,7 @@ export function FilterBuilder({
                     <button
                       type="button"
                       onClick={() => removeRule(rule.id)}
-                      className="rounded p-1 text-[#8C877C] hover:bg-red-50 hover:text-red-600"
+                      className="rounded p-1 text-[#8C877C] hover:bg-red-50 hover:text-red-600 dark:text-[#9E998E] dark:hover:bg-red-950/40 dark:hover:text-red-400"
                       aria-label={t('filter.removeFilter')}
                     >
                       <Trash2 size={13} />
@@ -363,7 +363,7 @@ export function FilterBuilder({
           <button
             type="button"
             onClick={addRule}
-            className="mt-3 inline-flex items-center gap-1 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-2.5 py-1.5 text-xs font-medium text-[#1C1B18] hover:bg-[#EFECE6]"
+            className="mt-3 inline-flex items-center gap-1 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-2.5 py-1.5 text-xs font-medium text-[#1C1B18] hover:bg-[#EFECE6] dark:border-[#312F2A] dark:bg-[#21201C] dark:text-[#F2F0EB] dark:hover:bg-[#2E2C27]"
           >
             <Plus size={13} />
             <span>{t('filter.addFilter')}</span>
