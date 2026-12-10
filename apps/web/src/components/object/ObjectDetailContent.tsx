@@ -1,6 +1,7 @@
 import * as Popover from '@radix-ui/react-popover';
 import {
   ArrowLeft,
+  ExternalLink,
   Image as ImageIcon,
   Maximize2,
   Plus,
@@ -18,10 +19,11 @@ import { objectRepo } from '@cortix/db';
 import { EMOJI_PRESETS, ICON_NAMES, ObjectIcon } from '@/lib/icons';
 import { cn } from '@/lib/cn';
 import { useI18n } from '@/lib/i18n';
-import { debounce, formatTimestamp } from '@cortix/core';
+import { debounce, extractUniqueNoteLinks, formatTimestamp } from '@cortix/core';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import type { ObjectId, PropertyId, PropertyValue, SpaceObject } from '@cortix/core';
+import { NoteBodyPreview } from './NoteBodyPreview';
 import { ReferencedBySection } from './ReferencedBySection';
 
 const COVER_PRESETS = [
@@ -102,6 +104,7 @@ export function ObjectDetailContent({
   }, [objectId, dataVersion]);
 
   const schema = obj ? typesById[obj.typeId] : undefined;
+  const detectedLinks = useMemo(() => extractUniqueNoteLinks(bodyDraft), [bodyDraft]);
 
   const debouncedSaveTitleAndBody = useMemo(
     () =>
@@ -509,28 +512,51 @@ export function ObjectDetailContent({
             </div>
 
             {bodyMode === 'write' ? (
-              <textarea
-                value={bodyDraft}
-                onFocus={() => {
-                  bodyFocusedRef.current = true;
-                }}
-                onBlur={() => {
-                  bodyFocusedRef.current = false;
-                }}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setBodyDraft(next);
-                  debouncedSaveTitleAndBody(obj, titleDraft, next);
-                }}
-                rows={8}
-                placeholder={t('detail.notesPlaceholder')}
-                className="min-h-[180px] w-full resize-y rounded-xl border border-[#E7E5E0] bg-[#FAF9F7]/40 p-3.5 text-sm leading-relaxed text-[#1C1B18] placeholder:text-[#A8A296] focus:border-[#1C1B18] focus:bg-white focus:outline-none"
-              />
-            ) : (
-              <div className="min-h-[180px] whitespace-pre-wrap rounded-xl border border-[#E7E5E0] bg-white p-4 text-sm leading-relaxed text-[#1C1B18]">
-                {bodyDraft || (
-                  <span className="text-[#A8A296]">{t('detail.nothingWritten')}</span>
+              <div className="space-y-2">
+                <textarea
+                  value={bodyDraft}
+                  onFocus={() => {
+                    bodyFocusedRef.current = true;
+                  }}
+                  onBlur={() => {
+                    bodyFocusedRef.current = false;
+                  }}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setBodyDraft(next);
+                    debouncedSaveTitleAndBody(obj, titleDraft, next);
+                  }}
+                  rows={8}
+                  placeholder={t('detail.notesPlaceholder')}
+                  className="min-h-[180px] w-full resize-y rounded-xl border border-[#E7E5E0] bg-[#FAF9F7]/40 p-3.5 text-sm leading-relaxed text-[#1C1B18] placeholder:text-[#A8A296] focus:border-[#1C1B18] focus:bg-white focus:outline-none"
+                />
+                {detectedLinks.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] px-3 py-2">
+                    <span className="text-[11px] font-medium text-[#6E6A61]">
+                      {t('detail.detectedLinks', { count: detectedLinks.length })}
+                    </span>
+                    {detectedLinks.map((link) => (
+                      <a
+                        key={link.href}
+                        href={link.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex max-w-full items-center gap-1 rounded-full border border-sky-200 bg-white px-2.5 py-0.5 text-xs font-medium text-sky-700 transition hover:border-sky-300 hover:bg-sky-50"
+                        title={link.href}
+                      >
+                        <span className="max-w-[220px] truncate">{link.label}</span>
+                        <ExternalLink size={11} className="shrink-0" />
+                      </a>
+                    ))}
+                  </div>
                 )}
+              </div>
+            ) : (
+              <div className="min-h-[180px] rounded-xl border border-[#E7E5E0] bg-white p-4 text-sm leading-relaxed text-[#1C1B18]">
+                <NoteBodyPreview
+                  text={bodyDraft}
+                  emptyLabel={t('detail.nothingWritten')}
+                />
               </div>
             )}
           </section>

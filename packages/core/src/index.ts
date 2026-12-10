@@ -5,3 +5,4 @@ export * from './types/schema';
 export * from './types/view';
 export * from './validation';
 export * from './utils';
+export * from './noteLinks';

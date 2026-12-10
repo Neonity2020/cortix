@@ -319,6 +319,7 @@ const en = {
     notesPlaceholder:
       'Write Markdown notes for this object... (Block editor arrives in Phase 2)',
     nothingWritten: 'Nothing written yet.',
+    detectedLinks: 'Detected Links ({count})',
     confirmDeleteTitle: 'Delete “{name}”?',
     confirmDeleteDesc:
       'This permanently deletes this object and removes any links pointing to it.',
@@ -653,6 +654,7 @@ const zh: TranslationDict = {
     preview: '预览',
     notesPlaceholder: '为此对象撰写 Markdown 笔记...（块级富文本编辑器将在阶段二上线）',
     nothingWritten: '暂无正文内容。',
+    detectedLinks: '已识别链接 ({count})',
     confirmDeleteTitle: '确认删除“{name}”？',
     confirmDeleteDesc: '此操作将永久删除该对象，并移除指向它的关联链接。',
     confirmDeleteAction: '删除对象',

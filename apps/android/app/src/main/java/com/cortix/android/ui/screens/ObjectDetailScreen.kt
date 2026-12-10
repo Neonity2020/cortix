@@ -1,5 +1,7 @@
 package com.cortix.android.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,10 +24,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -49,14 +53,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cortix.android.domain.NoteTextSegment
 import com.cortix.android.domain.ObjectSummary
 import com.cortix.android.domain.PropertySchema
 import com.cortix.android.domain.PropertyValue
+import com.cortix.android.domain.extractUniqueNoteLinks
 import com.cortix.android.domain.formatTimestamp
+import com.cortix.android.domain.parseNoteLinks
 import com.cortix.android.i18n.LocalCortixStrings
 import com.cortix.android.ui.CortixUiState
 import com.cortix.android.ui.components.ConfirmActionDialog
@@ -385,6 +399,8 @@ fun ObjectDetailScreen(
                 }
 
                 // Notes Write / Preview
+                val context = LocalContext.current
+                val detectedLinks = remember(bodyDraft) { extractUniqueNoteLinks(bodyDraft) }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -422,6 +438,72 @@ fun ObjectDetailScreen(
                             minLines = 6,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        if (detectedLinks.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = CortixColors.Background,
+                                border = BorderStroke(1.dp, CortixColors.Border),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = strings.detailDetectedLinks(detectedLinks.size),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = CortixColors.InkMuted,
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        detectedLinks.forEach { link ->
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = Color.White,
+                                                border = BorderStroke(1.dp, Color(0xFFBAE6FD)),
+                                                modifier = Modifier.clickable {
+                                                    runCatching {
+                                                        context.startActivity(
+                                                            Intent(Intent.ACTION_VIEW, Uri.parse(link.href)),
+                                                        )
+                                                    }
+                                                },
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Public,
+                                                        contentDescription = null,
+                                                        tint = Color(0xFF0284C7),
+                                                        modifier = Modifier.size(12.dp),
+                                                    )
+                                                    Text(
+                                                        text = link.label,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = Color(0xFF0284C7),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                                        contentDescription = null,
+                                                        tint = Color(0xFF0284C7),
+                                                        modifier = Modifier.size(12.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     } else {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -429,13 +511,42 @@ fun ObjectDetailScreen(
                             border = BorderStroke(1.dp, CortixColors.Border),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
-                                text = bodyDraft.ifBlank { strings.detailNothingWritten },
-                                color = if (bodyDraft.isBlank()) CortixColors.InkSubtle else CortixColors.InkPrimary,
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp,
-                                modifier = Modifier.padding(14.dp),
-                            )
+                            if (bodyDraft.isBlank()) {
+                                Text(
+                                    text = strings.detailNothingWritten,
+                                    color = CortixColors.InkSubtle,
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp,
+                                    modifier = Modifier.padding(14.dp),
+                                )
+                            } else {
+                                val segments = remember(bodyDraft) { parseNoteLinks(bodyDraft) }
+                                val linkStyles = TextLinkStyles(
+                                    style = SpanStyle(
+                                        color = Color(0xFF0284C7),
+                                        textDecoration = TextDecoration.Underline,
+                                    ),
+                                )
+                                val annotated = buildAnnotatedString {
+                                    for (seg in segments) {
+                                        when (seg) {
+                                            is NoteTextSegment.Text -> append(seg.text)
+                                            is NoteTextSegment.Link -> {
+                                                withLink(LinkAnnotation.Url(seg.href, linkStyles)) {
+                                                    append(seg.label)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = annotated,
+                                    color = CortixColors.InkPrimary,
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp,
+                                    modifier = Modifier.padding(14.dp),
+                                )
+                            }
                         }
                     }
                 }
