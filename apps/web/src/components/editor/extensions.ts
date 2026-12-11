@@ -11,6 +11,7 @@ import {
   replaceBase64ImagesInHtml,
 } from '@/lib/attachments';
 import { AttachmentImage } from './AttachmentImageNode';
+import { CodeBlockCopyExtension } from './CodeBlockCopyExtension';
 import { CortixTaskItem, CortixTaskList } from './TriStateTaskList';
 
 const PASTE_MARKDOWN_KEY = new PluginKey('cortixPasteMarkdown');
@@ -162,6 +163,7 @@ export function createMarkdownEditorExtensions(
       },
     }),
     AttachmentImage,
+    CodeBlockCopyExtension,
     Placeholder.configure({
       placeholder: placeholderText,
     }),

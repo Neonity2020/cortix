@@ -1,13 +1,30 @@
 import { create } from 'zustand';
-import type { ObjectId, ObjectTypeId } from '@cortix/core';
+import {
+  formatLocalDateKey,
+  isValidDateKey,
+  type ObjectId,
+  type ObjectTypeId,
+} from '@cortix/core';
 
 export type ActiveRoute =
+  | { kind: 'daily'; dateKey: string }
   | { kind: 'collection'; typeId: ObjectTypeId }
   | { kind: 'object'; objectId: ObjectId };
 
 function parseLocationRoute(): ActiveRoute | null {
   if (typeof window === 'undefined') return null;
   const path = window.location.pathname;
+  if (path === '/daily' || path === '/daily/') {
+    return { kind: 'daily', dateKey: formatLocalDateKey() };
+  }
+  const dailyMatch = path.match(/^\/daily\/([^/]+)$/);
+  if (dailyMatch) {
+    const raw = decodeURIComponent(dailyMatch[1]);
+    return {
+      kind: 'daily',
+      dateKey: isValidDateKey(raw) ? raw : formatLocalDateKey(),
+    };
+  }
   const typeMatch = path.match(/^\/type\/([^/]+)$/);
   if (typeMatch) {
     return { kind: 'collection', typeId: decodeURIComponent(typeMatch[1]) };
@@ -35,6 +52,7 @@ interface WorkspaceState {
   lastQueryStats: { durationMs: number; count: number };
 
   syncFromUrl: (fallbackTypeId: ObjectTypeId) => void;
+  navigateToDaily: (dateKey?: string) => void;
   navigateToType: (typeId: ObjectTypeId) => void;
   navigateToObjectFullPage: (objectId: ObjectId) => void;
   setActiveViewId: (typeId: ObjectTypeId, viewId: string) => void;
@@ -71,11 +89,13 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     if (parsed) {
       const same =
         parsed.kind === current.kind &&
-        (parsed.kind === 'collection' && current.kind === 'collection'
-          ? parsed.typeId === current.typeId
-          : parsed.kind === 'object' && current.kind === 'object'
-            ? parsed.objectId === current.objectId
-            : false);
+        (parsed.kind === 'daily' && current.kind === 'daily'
+          ? parsed.dateKey === current.dateKey
+          : parsed.kind === 'collection' && current.kind === 'collection'
+            ? parsed.typeId === current.typeId
+            : parsed.kind === 'object' && current.kind === 'object'
+              ? parsed.objectId === current.objectId
+              : false);
       if (!same) {
         set({ route: parsed });
       }
@@ -85,6 +105,16 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       }
       pushUrl(`/type/${encodeURIComponent(fallbackTypeId)}`);
     }
+  },
+
+  navigateToDaily(dateKey) {
+    const resolved =
+      dateKey && isValidDateKey(dateKey) ? dateKey : formatLocalDateKey();
+    pushUrl(`/daily/${encodeURIComponent(resolved)}`);
+    set({
+      route: { kind: 'daily', dateKey: resolved },
+      peekStack: [],
+    });
   },
 
   navigateToType(typeId) {

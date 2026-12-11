@@ -1,6 +1,14 @@
 import { dbClient, type PersistenceBackend, type SqlStatement } from './client';
 import { SCHEMA_SQL } from './schemaSql';
-import { generateId } from '@cortix/core';
+import {
+  DAILY_NOTE_DATE_PROP_ID,
+  DAILY_NOTE_MOOD_PROP_ID,
+  DAILY_NOTE_TAGS_PROP_ID,
+  DAILY_NOTE_TYPE_ID,
+  dailyNoteIdForDate,
+  formatLocalDateKey,
+  generateId,
+} from '@cortix/core';
 import type {
   ObjectTypeSchema,
   PropertyValue,
@@ -14,6 +22,164 @@ interface CountRow {
   cnt: number;
 }
 
+function buildDailyNoteTypeSchema(now: number): ObjectTypeSchema {
+  return {
+    id: DAILY_NOTE_TYPE_ID,
+    spaceId: DEFAULT_SPACE_ID,
+    name: 'Daily Note',
+    pluralName: 'Daily Notes',
+    icon: 'Calendar',
+    color: '#D97706',
+    description: 'Chronological daily journal entries, tasks, and reflections.',
+    isSystem: true,
+    createdAt: now,
+    updatedAt: now,
+    properties: [
+      {
+        id: DAILY_NOTE_DATE_PROP_ID,
+        name: 'Date',
+        type: 'date',
+        isVisibleInCard: true,
+        config: { includeTime: false },
+      },
+      {
+        id: DAILY_NOTE_MOOD_PROP_ID,
+        name: 'Mood',
+        type: 'select',
+        isVisibleInCard: true,
+        config: {
+          options: [
+            { id: 'opt_mood_focused', label: 'Focused', color: 'amber' },
+            { id: 'opt_mood_energized', label: 'Energized', color: 'green' },
+            { id: 'opt_mood_calm', label: 'Calm', color: 'blue' },
+            { id: 'opt_mood_reflective', label: 'Reflective', color: 'purple' },
+            { id: 'opt_mood_tired', label: 'Tired', color: 'gray' },
+          ],
+        },
+      },
+      {
+        id: DAILY_NOTE_TAGS_PROP_ID,
+        name: 'Tags',
+        type: 'relation',
+        isVisibleInCard: true,
+        config: {
+          targetTypeId: 'type_tag',
+          allowMultiple: true,
+        },
+      },
+    ],
+  };
+}
+
+/**
+ * Idempotently ensures the built-in `type_daily_note` system object type exists
+ * on both newly seeded workspaces and existing upgraded databases.
+ */
+async function ensureDailyNoteSystemType(): Promise<void> {
+  const existing = await dbClient.query<{ id: string }>(
+    'SELECT id FROM object_types WHERE id = ?',
+    [DAILY_NOTE_TYPE_ID],
+  );
+  if (existing.length > 0) return;
+
+  const now = Date.now();
+  const dailyType = buildDailyNoteTypeSchema(now);
+  const statements: SqlStatement[] = [
+    {
+      sql: `INSERT OR IGNORE INTO object_types
+        (id, space_id, name, plural_name, icon, color, description, properties_json, is_system, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+      params: [
+        dailyType.id,
+        dailyType.spaceId,
+        dailyType.name,
+        dailyType.pluralName,
+        dailyType.icon,
+        dailyType.color,
+        dailyType.description ?? null,
+        JSON.stringify(dailyType.properties),
+        dailyType.createdAt,
+        dailyType.updatedAt,
+      ],
+    },
+    {
+      sql: `INSERT OR IGNORE INTO collection_views (id, type_id, name, layout, config_json)
+        VALUES (?, ?, ?, ?, ?)`,
+      params: [
+        'view_daily_note_all',
+        DAILY_NOTE_TYPE_ID,
+        'All',
+        'table',
+        JSON.stringify({
+          filters: [],
+          filterConjunction: 'and',
+          sorts: [{ propertyId: DAILY_NOTE_DATE_PROP_ID, direction: 'desc' }],
+        }),
+      ],
+    },
+    {
+      sql: `INSERT OR IGNORE INTO collection_views (id, type_id, name, layout, config_json)
+        VALUES (?, ?, ?, ?, ?)`,
+      params: [
+        'view_daily_note_cards',
+        DAILY_NOTE_TYPE_ID,
+        'Cards',
+        'gallery',
+        JSON.stringify({
+          filters: [],
+          filterConjunction: 'and',
+          sorts: [{ propertyId: DAILY_NOTE_DATE_PROP_ID, direction: 'desc' }],
+        }),
+      ],
+    },
+  ];
+
+  await dbClient.transaction(statements);
+}
+
+async function seedTodayWelcomeDailyNote(): Promise<void> {
+  const todayKey = formatLocalDateKey(new Date());
+  const id = dailyNoteIdForDate(todayKey);
+  const existing = await dbClient.query<{ id: string }>(
+    'SELECT id FROM space_objects WHERE id = ?',
+    [id],
+  );
+  if (existing.length > 0) return;
+
+  const now = Date.now();
+  const body = [
+    '## Focus Today',
+    '',
+    '- [/] Explore Cortix Daily Notes & tri-state tasks',
+    '- [ ] Capture a quick thought or paste a screenshot',
+    '- [ ] Try Pi AI Assistant (`⌘J`) to summarize your day',
+    '',
+    '## Notes & Capture',
+    '',
+    'Welcome to **Daily Notes** — your chronological workspace inside Cortix. Every day is a first-class object linked to your knowledge graph.',
+  ].join('\n');
+
+  await dbClient.exec(
+    `INSERT OR IGNORE INTO space_objects
+      (id, space_id, type_id, title, icon, cover_image, properties_json, plain_body, is_archived, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, NULL, ?, ?, 0, ?, ?)`,
+    [
+      id,
+      DEFAULT_SPACE_ID,
+      DAILY_NOTE_TYPE_ID,
+      todayKey,
+      'Calendar',
+      JSON.stringify({
+        [DAILY_NOTE_DATE_PROP_ID]: todayKey,
+        [DAILY_NOTE_MOOD_PROP_ID]: 'opt_mood_focused',
+      }),
+      body,
+      now,
+      now,
+    ],
+  );
+}
+
 export async function runMigrationsAndSeed(): Promise<{ backend: PersistenceBackend }> {
   const { backend } = await dbClient.init(SCHEMA_SQL);
 
@@ -24,6 +190,10 @@ export async function runMigrationsAndSeed(): Promise<{ backend: PersistenceBack
 
   if (existingCount === 0) {
     await seedInitialData();
+    await ensureDailyNoteSystemType();
+    await seedTodayWelcomeDailyNote();
+  } else {
+    await ensureDailyNoteSystemType();
   }
 
   return { backend };
@@ -32,6 +202,8 @@ export async function runMigrationsAndSeed(): Promise<{ backend: PersistenceBack
 export async function resetWorkspaceData(): Promise<{ backend: PersistenceBackend }> {
   const { backend } = await dbClient.reset(SCHEMA_SQL);
   await seedInitialData();
+  await ensureDailyNoteSystemType();
+  await seedTodayWelcomeDailyNote();
   return { backend };
 }
 

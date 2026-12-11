@@ -8,3 +8,4 @@ export * from './utils';
 export * from './noteLinks';
 export * from './markdown';
 export * from './attachments';
+export * from './dailyNotes';

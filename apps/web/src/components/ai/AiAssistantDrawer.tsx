@@ -21,6 +21,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  DAILY_NOTE_TYPE_ID,
+  dailyNoteIdForDate,
   formatDateValue,
   formatNumberValue,
   normalizeUrl,
@@ -29,7 +31,7 @@ import {
   type PropertySchema,
   type SpaceObject,
 } from '@cortix/core';
-import { objectRepo } from '@cortix/db';
+import { dailyNoteRepo, objectRepo } from '@cortix/db';
 import { cn } from '@/lib/cn';
 import { useI18n } from '@/lib/i18n';
 import type { PiChatContext } from '@/lib/piAi';
@@ -281,12 +283,17 @@ export function AiAssistantDrawer() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
+  const activeDailyDateKey =
+    peekStack.length === 0 && route.kind === 'daily' ? route.dateKey : null;
+
   const activeObjectId =
     peekStack.length > 0
       ? peekStack[peekStack.length - 1] ?? null
       : route.kind === 'object'
         ? route.objectId
-        : null;
+        : route.kind === 'daily'
+          ? dailyNoteIdForDate(route.dateKey)
+          : null;
 
   useEffect(() => {
     if (!isOpen || !activeObjectId) {
@@ -345,6 +352,17 @@ export function AiAssistantDrawer() {
       };
     }
 
+    if (activeDailyDateKey) {
+      return {
+        kind: 'object',
+        objectId: dailyNoteIdForDate(activeDailyDateKey),
+        objectTitle: activeDailyDateKey,
+        typeName: typesById[DAILY_NOTE_TYPE_ID]?.name ?? 'Daily Note',
+        properties: [],
+        bodyMarkdown: '',
+      };
+    }
+
     if (activeCollectionSchema) {
       return {
         kind: 'collection',
@@ -356,7 +374,16 @@ export function AiAssistantDrawer() {
     }
 
     return null;
-  }, [activeObject, activeObjectSchema, activeCollectionSchema, summariesById, countsByTypeId, t]);
+  }, [
+    activeObject,
+    activeObjectSchema,
+    activeDailyDateKey,
+    activeCollectionSchema,
+    typesById,
+    summariesById,
+    countsByTypeId,
+    t,
+  ]);
 
   const quickPrompts = useMemo(() => {
     if (chatContext?.kind === 'object') {
@@ -394,16 +421,48 @@ export function AiAssistantDrawer() {
     }
   };
 
+  const canAppendToNote = Boolean(
+    (activeObject && activeObjectSchema) ||
+      (activeDailyDateKey && typesById[DAILY_NOTE_TYPE_ID]),
+  );
+
   const handleAppendToNote = async (msg: AiChatMessage) => {
-    if (!activeObject || !activeObjectSchema || !msg.content.trim()) return;
-    const latest = await objectRepo.getObjectById(activeObject.id);
+    if (!msg.content.trim()) return;
+
+    let target = activeObject;
+    let targetSchema = activeObjectSchema;
+
+    if (!target && activeDailyDateKey) {
+      const dailySchema = typesById[DAILY_NOTE_TYPE_ID];
+      if (!dailySchema) return;
+      const { object: created } = await dailyNoteRepo.getOrCreateDailyNote(
+        activeDailyDateKey,
+        dailySchema,
+        { plainBody: msg.content.trim() },
+      );
+      setActiveObject(created);
+      useSchemaStore.getState().upsertSummary({
+        id: created.id,
+        typeId: created.typeId,
+        title: created.title,
+        icon: created.icon,
+      });
+      await useSchemaStore.getState().refreshCounts();
+      bumpDataVersion();
+      setInsertedId(msg.id);
+      setTimeout(() => setInsertedId((prev) => (prev === msg.id ? null : prev)), 1800);
+      return;
+    }
+
+    if (!target || !targetSchema) return;
+    const latest = await objectRepo.getObjectById(target.id);
     if (!latest) return;
     const nextBody = latest.plainBody.trim()
       ? `${latest.plainBody.trimEnd()}\n\n${msg.content.trim()}`
       : msg.content.trim();
     const saved = await objectRepo.updateObject(
       { ...latest, plainBody: nextBody },
-      activeObjectSchema,
+      targetSchema,
     );
     setActiveObject(saved);
     bumpDataVersion();
@@ -593,7 +652,7 @@ export function AiAssistantDrawer() {
                             {copiedId === msg.id ? t('ai.copied') : t('ai.copy')}
                           </span>
                         </button>
-                        {activeObject && (
+                        {canAppendToNote && (
                           <button
                             type="button"
                             onClick={() => void handleAppendToNote(msg)}

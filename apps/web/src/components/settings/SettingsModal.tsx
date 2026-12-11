@@ -876,6 +876,14 @@ export function SettingsModal({
                       </div>
                       <div className="flex items-center justify-between py-2">
                         <span className="text-[#4A4740] dark:text-[#C5C0B6]">
+                          {t('settings.about.shortcutDaily')}
+                        </span>
+                        <kbd className="rounded border border-[#E7E5E0] bg-[#FAF9F7] px-2 py-0.5 font-mono text-[11px] text-[#1C1B18] dark:border-[#3A3731] dark:bg-[#1C1B18] dark:text-[#F2F0EB]">
+                          ⌘ ⇧ D / Ctrl+Shift+D
+                        </kbd>
+                      </div>
+                      <div className="flex items-center justify-between py-2">
+                        <span className="text-[#4A4740] dark:text-[#C5C0B6]">
                           {t('settings.about.shortcutInlineEdit')}
                         </span>
                         <div className="flex items-center gap-1">

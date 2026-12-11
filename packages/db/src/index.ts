@@ -25,5 +25,6 @@ export type { WorkspaceBackupSnapshot } from './migrations';
 
 export { objectRepo } from './repositories/objectRepo';
 export type { QueryObjectsParams } from './repositories/objectRepo';
+export { dailyNoteRepo, extractDailyNoteDateKey } from './repositories/dailyNoteRepo';
 export { typeRepo } from './repositories/typeRepo';
 export { viewRepo } from './repositories/viewRepo';

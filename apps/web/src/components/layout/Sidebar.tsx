@@ -1,5 +1,6 @@
 import * as Popover from '@radix-ui/react-popover';
 import {
+  CalendarDays,
   Database,
   Hexagon,
   Moon,
@@ -22,6 +23,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DAILY_NOTE_TYPE_ID, formatLocalDateKey } from '@cortix/core';
 import { seedMockObjects } from '@cortix/db';
 import { useI18n } from '@/lib/i18n';
 import { ObjectIcon } from '@/lib/icons';
@@ -75,6 +77,7 @@ export function Sidebar({
   const resetAllData = useSchemaStore((s) => s.resetAllData);
 
   const route = useWorkspaceStore((s) => s.route);
+  const navigateToDaily = useWorkspaceStore((s) => s.navigateToDaily);
   const navigateToType = useWorkspaceStore((s) => s.navigateToType);
   const openSchemaModal = useWorkspaceStore((s) => s.openSchemaModal);
   const bumpDataVersion = useWorkspaceStore((s) => s.bumpDataVersion);
@@ -175,7 +178,10 @@ export function Sidebar({
     }
   };
 
+  const isDailyActive = route.kind === 'daily';
   const activeTypeId = route.kind === 'collection' ? route.typeId : null;
+  const visibleTypeIds = orderedTypeIds.filter((id) => id !== DAILY_NOTE_TYPE_ID);
+  const todayShortLabel = formatLocalDateKey().slice(5);
 
   // The mobile drawer always renders in expanded form; the icon rail stays desktop-only.
   const effectiveCollapsed = collapsed && !mobileOpen;
@@ -224,7 +230,27 @@ export function Sidebar({
         </button>
 
         <div className="flex flex-1 flex-col items-center gap-1.5 overflow-y-auto px-1">
-          {orderedTypeIds.map((typeId) => {
+          <button
+            type="button"
+            onClick={() => {
+              navigateToDaily();
+              onMobileClose();
+            }}
+            title={t('sidebar.dailyNotesTooltip')}
+            aria-label={t('sidebar.dailyNotes')}
+            className={cn(
+              'flex h-9 w-9 items-center justify-center rounded-lg transition',
+              isDailyActive
+                ? 'bg-white text-amber-600 shadow-xs ring-1 ring-[#E7E5E0] dark:bg-[#2A2824] dark:text-amber-400 dark:ring-[#3D3A33]'
+                : 'text-[#6E6A61] hover:bg-[#EFECE6] hover:text-[#1C1B18] dark:text-[#A39E93] dark:hover:bg-[#262420] dark:hover:text-[#F2F0EB]',
+            )}
+          >
+            <CalendarDays size={17} />
+          </button>
+
+          <span className="my-0.5 h-px w-6 bg-[#E7E5E0] dark:bg-[#2E2C27]" aria-hidden="true" />
+
+          {visibleTypeIds.map((typeId) => {
             const t = typesById[typeId];
             if (!t) return null;
             const isActive = activeTypeId === t.id;
@@ -355,8 +381,43 @@ export function Sidebar({
         </button>
       </div>
 
-      {/* Object Types section */}
+      {/* Daily Notes + Object Types section */}
       <div className="flex-1 overflow-y-auto px-2.5 py-2">
+        {/* Daily Notes dedicated entry */}
+        <div className="mb-3">
+          <button
+            type="button"
+            onClick={() => {
+              navigateToDaily();
+              onMobileClose();
+            }}
+            className={cn(
+              'flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm transition',
+              isDailyActive
+                ? 'bg-white font-medium text-[#1C1B18] shadow-xs ring-1 ring-[#E7E5E0]/80 dark:bg-[#262420] dark:text-[#F2F0EB] dark:ring-[#3A3731]'
+                : 'text-[#4A4740] hover:bg-[#EFECE6]/80 hover:text-[#1C1B18] dark:text-[#C5C0B6] dark:hover:bg-[#23221E] dark:hover:text-[#F2F0EB]',
+            )}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <CalendarDays
+                size={16}
+                className="shrink-0 text-amber-600 dark:text-amber-400"
+              />
+              <span className="truncate">{t('sidebar.dailyNotes')}</span>
+            </span>
+            <span
+              className={cn(
+                'shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums',
+                isDailyActive
+                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                  : 'bg-[#EFECE6] text-[#6E6A61] dark:bg-[#2A2824] dark:text-[#9E998E]',
+              )}
+            >
+              {todayShortLabel}
+            </span>
+          </button>
+        </div>
+
         <div className="mb-1.5 flex items-center justify-between px-2">
           <span className="text-[11px] font-semibold tracking-wider text-[#8C877C] uppercase dark:text-[#7D786E]">
             {t('sidebar.objectTypes')}
@@ -375,7 +436,7 @@ export function Sidebar({
         </div>
 
         <nav className="space-y-0.5" aria-label={t('sidebar.objectTypes')}>
-          {orderedTypeIds.map((typeId) => {
+          {visibleTypeIds.map((typeId) => {
             const tItem = typesById[typeId];
             if (!tItem) return null;
             const count = countsByTypeId[tItem.id] ?? 0;

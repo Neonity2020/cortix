@@ -1,6 +1,7 @@
 import { Menu, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { AiAssistantDrawer } from '@/components/ai/AiAssistantDrawer';
+import { DailyNotesPage } from '@/components/daily/DailyNotesPage';
 import { ObjectDetailModal } from '@/components/object/ObjectDetailModal';
 import { ObjectDetailPage } from '@/components/object/ObjectDetailPage';
 import { ObjectTypeModal } from '@/components/schema/ObjectTypeModal';
@@ -64,6 +65,9 @@ export function AppShell() {
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
         e.preventDefault();
         useAiStore.getState().toggleDrawer();
+      } else if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        useWorkspaceStore.getState().navigateToDaily();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -181,7 +185,9 @@ export function AppShell() {
       )}
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-white dark:bg-[#1C1B18]">
-        {route.kind === 'collection' ? (
+        {route.kind === 'daily' ? (
+          <DailyNotesPage dateKey={route.dateKey} />
+        ) : route.kind === 'collection' ? (
           <CollectionPage typeId={route.typeId} />
         ) : (
           <ObjectDetailPage objectId={route.objectId} />

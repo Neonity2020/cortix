@@ -235,6 +235,99 @@
   color: #e6e2d9;
 }
 
+.cortix-md .cortix-codeblock {
+  margin: 0.75em 0;
+  overflow: hidden;
+  border-radius: 0.65rem;
+  border: 1px solid #e7e5e0;
+  background-color: #faf9f7;
+}
+
+.dark .cortix-md .cortix-codeblock {
+  border-color: #312f2a;
+  background-color: #161513;
+}
+
+.cortix-md .cortix-codeblock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 1px solid #efece6;
+  background-color: #f3f1ec;
+  padding: 0.35rem 0.65rem 0.35rem 0.85rem;
+  user-select: none;
+}
+
+.dark .cortix-md .cortix-codeblock-header {
+  border-bottom-color: #2a2824;
+  background-color: #1f1e1a;
+}
+
+.cortix-md .cortix-codeblock-lang {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: #8c877c;
+  text-transform: lowercase;
+}
+
+.dark .cortix-md .cortix-codeblock-lang {
+  color: #9e998e;
+}
+
+.cortix-md .cortix-codeblock-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid transparent;
+  border-radius: 0.4rem;
+  background: transparent;
+  padding: 0.18rem 0.48rem;
+  font-size: 0.7rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: #6e6a61;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.cortix-md .cortix-codeblock-copy:hover {
+  border-color: #e7e5e0;
+  background-color: #ffffff;
+  color: #1c1b18;
+}
+
+.dark .cortix-md .cortix-codeblock-copy {
+  color: #a39e93;
+}
+
+.dark .cortix-md .cortix-codeblock-copy:hover {
+  border-color: #3a3731;
+  background-color: #2c2a25;
+  color: #f2f0eb;
+}
+
+.cortix-md .cortix-codeblock-copy[data-copied="true"] {
+  border-color: #a7f3d0;
+  background-color: #ecfdf5;
+  color: #047857;
+}
+
+.dark .cortix-md .cortix-codeblock-copy[data-copied="true"] {
+  border-color: rgba(16, 185, 129, 0.45);
+  background-color: rgba(6, 78, 59, 0.45);
+  color: #6ee7b7;
+}
+
+.cortix-md .cortix-codeblock pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+}
+
 .cortix-md pre code {
   border: 0;
   background: transparent;
