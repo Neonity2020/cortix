@@ -1,0 +1,22 @@
+{
+  "name": "@cortix/desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Cortix local-first personal knowledge management desktop client (macOS)",
+  "author": "Cortix",
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build:main": "tsc",
+    "build": "tsc",
+    "dev": "pnpm --filter @cortix/web build && pnpm build:main && electron .",
+    "package:mac": "pnpm --filter @cortix/web build && pnpm build:main && electron-builder --mac dmg --arm64"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "electron": "45.7.0",
+    "electron-builder": "^26.18.0",
+    "typescript": "~5.8.3"
+  }
+}

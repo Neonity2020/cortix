@@ -5,6 +5,8 @@
   "packageManager": "pnpm@12.28.0",
   "scripts": {
     "dev": "pnpm --filter @cortix/web dev",
+    "desktop:dev": "pnpm --filter @cortix/desktop dev",
+    "desktop:dmg": "pnpm --filter @cortix/desktop package:mac",
     "build": "pnpm -r build",
     "preview": "pnpm --filter @cortix/web preview",
     "test": "pnpm -r test",

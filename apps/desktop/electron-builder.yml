@@ -1,0 +1,37 @@
+appId: com.cortix.desktop
+productName: Cortix
+copyright: Copyright © 2026 Cortix
+asar: true
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - package.json
+extraResources:
+  - from: ../web/dist
+    to: web-dist
+    filter:
+      - '**/*'
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.icns
+  darkModeSupport: true
+  identity: null
+  target:
+    - target: dmg
+      arch:
+        - arm64
+dmg:
+  title: 'Cortix ${version}'
+  artifactName: 'Cortix-${version}-${arch}.dmg'
+  window:
+    width: 540
+    height: 380
+  contents:
+    - x: 140
+      y: 190
+    - x: 400
+      y: 190
+      type: link
+      path: /Applications
