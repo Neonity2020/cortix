@@ -8,14 +8,19 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { PropertyRenderer } from '@/components/properties/registry';
 import {
   PROPERTY_TYPE_META,
   PropertyConfigPopover,
 } from '@/components/schema/PropertyConfigPopover';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { MarkdownEditor } from '@/components/editor/MarkdownEditor';
+
+const MarkdownEditor = lazy(() =>
+  import('@/components/editor/MarkdownEditor').then((m) => ({
+    default: m.MarkdownEditor,
+  })),
+);
 import { objectRepo } from '@cortix/db';
 import { EMOJI_PRESETS, ICON_NAMES, ObjectIcon } from '@/lib/icons';
 import { useI18n } from '@/lib/i18n';
@@ -481,20 +486,26 @@ export function ObjectDetailContent({
 
           {/* WYSIWYG Markdown Notes Editor */}
           <section className="space-y-2">
-            <MarkdownEditor
-              value={bodyDraft}
-              onFocus={() => {
-                bodyFocusedRef.current = true;
-              }}
-              onBlur={() => {
-                bodyFocusedRef.current = false;
-                debouncedSaveTitleAndBody.flush();
-              }}
-              onChange={(next) => {
-                setBodyDraft(next);
-                debouncedSaveTitleAndBody(obj, titleDraft, next);
-              }}
-            />
+            <Suspense
+              fallback={
+                <div className="min-h-[260px] animate-pulse rounded-xl border border-[#E7E5E0] bg-[#FAF9F7]/60 dark:border-[#312F2A] dark:bg-[#21201C]/60" />
+              }
+            >
+              <MarkdownEditor
+                value={bodyDraft}
+                onFocus={() => {
+                  bodyFocusedRef.current = true;
+                }}
+                onBlur={() => {
+                  bodyFocusedRef.current = false;
+                  debouncedSaveTitleAndBody.flush();
+                }}
+                onChange={(next) => {
+                  setBodyDraft(next);
+                  debouncedSaveTitleAndBody(obj, titleDraft, next);
+                }}
+              />
+            </Suspense>
 
             {detectedLinks.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] px-3 py-2 dark:border-[#312F2A] dark:bg-[#21201C]">

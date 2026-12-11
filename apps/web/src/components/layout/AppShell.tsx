@@ -1,17 +1,46 @@
 import { Menu, Sparkles } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
-import { AiAssistantDrawer } from '@/components/ai/AiAssistantDrawer';
-import { DailyNotesPage } from '@/components/daily/DailyNotesPage';
-import { ObjectDetailModal } from '@/components/object/ObjectDetailModal';
-import { ObjectDetailPage } from '@/components/object/ObjectDetailPage';
-import { ObjectTypeModal } from '@/components/schema/ObjectTypeModal';
-import { SettingsModal } from '@/components/settings/SettingsModal';
-import { CollectionPage } from '@/components/views/CollectionPage';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { useAiStore } from '@/stores/useAiStore';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
+
+const CollectionPage = lazy(() =>
+  import('@/components/views/CollectionPage').then((m) => ({
+    default: m.CollectionPage,
+  })),
+);
+const DailyNotesPage = lazy(() =>
+  import('@/components/daily/DailyNotesPage').then((m) => ({
+    default: m.DailyNotesPage,
+  })),
+);
+const ObjectDetailPage = lazy(() =>
+  import('@/components/object/ObjectDetailPage').then((m) => ({
+    default: m.ObjectDetailPage,
+  })),
+);
+const ObjectDetailModal = lazy(() =>
+  import('@/components/object/ObjectDetailModal').then((m) => ({
+    default: m.ObjectDetailModal,
+  })),
+);
+const ObjectTypeModal = lazy(() =>
+  import('@/components/schema/ObjectTypeModal').then((m) => ({
+    default: m.ObjectTypeModal,
+  })),
+);
+const SettingsModal = lazy(() =>
+  import('@/components/settings/SettingsModal').then((m) => ({
+    default: m.SettingsModal,
+  })),
+);
+const AiAssistantDrawer = lazy(() =>
+  import('@/components/ai/AiAssistantDrawer').then((m) => ({
+    default: m.AiAssistantDrawer,
+  })),
+);
 import {
   clampSidebarWidth,
   SIDEBAR_DEFAULT_WIDTH,
@@ -40,10 +69,14 @@ export function AppShell() {
   const bootstrap = useSchemaStore((s) => s.bootstrap);
 
   const route = useWorkspaceStore((s) => s.route);
+  const peekStackLength = useWorkspaceStore((s) => s.peekStack.length);
+  const schemaModalOpen = useWorkspaceStore((s) => s.schemaModalState.open);
   const syncFromUrl = useWorkspaceStore((s) => s.syncFromUrl);
   const navigateToType = useWorkspaceStore((s) => s.navigateToType);
 
   const spaceName = useSettingsStore((s) => s.spaceName);
+  const settingsOpen = useSettingsStore((s) => s.settingsOpen);
+  const aiOpen = useAiStore((s) => s.isOpen);
   const toggleAiDrawer = useAiStore((s) => s.toggleDrawer);
   const { t } = useI18n();
 
@@ -185,23 +218,47 @@ export function AppShell() {
       )}
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-white dark:bg-[#1C1B18]">
-        {route.kind === 'daily' ? (
-          <DailyNotesPage dateKey={route.dateKey} />
-        ) : route.kind === 'collection' ? (
-          <CollectionPage typeId={route.typeId} />
-        ) : (
-          <ObjectDetailPage objectId={route.objectId} />
-        )}
+        <Suspense
+          fallback={
+            <div className="flex flex-1 items-center justify-center">
+              <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#E7E5E0] border-t-[#1C1B18] dark:border-[#312F2A] dark:border-t-[#F2F0EB]" />
+            </div>
+          }
+        >
+          {route.kind === 'daily' ? (
+            <DailyNotesPage dateKey={route.dateKey} />
+          ) : route.kind === 'collection' ? (
+            <CollectionPage typeId={route.typeId} />
+          ) : (
+            <ObjectDetailPage objectId={route.objectId} />
+          )}
+        </Suspense>
       </main>
 
-      <ObjectDetailModal />
-      <ObjectTypeModal />
-      <AiAssistantDrawer />
-      <SettingsModal
-        sidebarWidth={sidebarWidth}
-        onSidebarWidthChange={setSidebarWidth}
-        onSidebarWidthCommit={handleCommitSidebarWidth}
-      />
+      {peekStackLength > 0 && (
+        <Suspense fallback={null}>
+          <ObjectDetailModal />
+        </Suspense>
+      )}
+      {schemaModalOpen && (
+        <Suspense fallback={null}>
+          <ObjectTypeModal />
+        </Suspense>
+      )}
+      {aiOpen && (
+        <Suspense fallback={null}>
+          <AiAssistantDrawer />
+        </Suspense>
+      )}
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsModal
+            sidebarWidth={sidebarWidth}
+            onSidebarWidthChange={setSidebarWidth}
+            onSidebarWidthCommit={handleCommitSidebarWidth}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

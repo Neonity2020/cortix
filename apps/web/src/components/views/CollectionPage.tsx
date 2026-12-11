@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { objectRepo } from '@cortix/db';
 import { viewRepo } from '@cortix/db';
 import { useI18n } from '@/lib/i18n';
@@ -12,8 +12,13 @@ import type {
 } from '@cortix/core';
 import type { CollectionView, ViewLayout } from '@cortix/core';
 import { CollectionToolbar } from './CollectionToolbar';
-import { ObjectGalleryView } from './ObjectGalleryView';
-import { ObjectTableView } from './ObjectTableView';
+
+const ObjectTableView = lazy(() =>
+  import('./ObjectTableView').then((m) => ({ default: m.ObjectTableView })),
+);
+const ObjectGalleryView = lazy(() =>
+  import('./ObjectGalleryView').then((m) => ({ default: m.ObjectGalleryView })),
+);
 
 interface CollectionPageProps {
   typeId: ObjectTypeId;
@@ -251,23 +256,31 @@ export function CollectionPage({ typeId }: CollectionPageProps) {
         onCreateObject={handleCreateObject}
       />
 
-      {activeView.layout === 'table' ? (
-        <ObjectTableView
-          schema={schema}
-          view={activeView}
-          objects={objects}
-          onUpdateTitle={handleUpdateTitle}
-          onUpdateProperty={handleUpdateProperty}
-          onCreateObject={handleCreateObject}
-          onUpdateView={handleUpdateView}
-        />
-      ) : (
-        <ObjectGalleryView
-          schema={schema}
-          objects={objects}
-          onCreateObject={handleCreateObject}
-        />
-      )}
+      <Suspense
+        fallback={
+          <div className="flex flex-1 items-center justify-center text-xs text-[#8C877C] dark:text-[#9E998E]">
+            {t('table.loadingCollection')}
+          </div>
+        }
+      >
+        {activeView.layout === 'table' ? (
+          <ObjectTableView
+            schema={schema}
+            view={activeView}
+            objects={objects}
+            onUpdateTitle={handleUpdateTitle}
+            onUpdateProperty={handleUpdateProperty}
+            onCreateObject={handleCreateObject}
+            onUpdateView={handleUpdateView}
+          />
+        ) : (
+          <ObjectGalleryView
+            schema={schema}
+            objects={objects}
+            onCreateObject={handleCreateObject}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

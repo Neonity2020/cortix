@@ -9,8 +9,13 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MarkdownEditor } from '@/components/editor/MarkdownEditor';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+const MarkdownEditor = lazy(() =>
+  import('@/components/editor/MarkdownEditor').then((m) => ({
+    default: m.MarkdownEditor,
+  })),
+);
 import { ReferencedBySection } from '@/components/object/ReferencedBySection';
 import { PropertyRenderer } from '@/components/properties/registry';
 import { PROPERTY_TYPE_META } from '@/components/schema/PropertyConfigPopover';
@@ -439,22 +444,28 @@ export function DailyNotesPage({ dateKey }: DailyNotesPageProps) {
                   )}
 
                   {/* WYSIWYG Markdown Journal Editor */}
-                  <MarkdownEditor
-                    key={dateKey}
-                    value={bodyDraft}
-                    placeholder={t('daily.editorPlaceholder', { date: heading.fullDate })}
-                    onFocus={() => {
-                      bodyFocusedRef.current = true;
-                    }}
-                    onBlur={() => {
-                      bodyFocusedRef.current = false;
-                      debouncedSaveBody.flush();
-                    }}
-                    onChange={(next) => {
-                      setBodyDraft(next);
-                      debouncedSaveBody(dateKey, next);
-                    }}
-                  />
+                  <Suspense
+                    fallback={
+                      <div className="min-h-[260px] animate-pulse rounded-xl border border-[#E7E5E0] bg-[#FAF9F7]/60 dark:border-[#312F2A] dark:bg-[#21201C]/60" />
+                    }
+                  >
+                    <MarkdownEditor
+                      key={dateKey}
+                      value={bodyDraft}
+                      placeholder={t('daily.editorPlaceholder', { date: heading.fullDate })}
+                      onFocus={() => {
+                        bodyFocusedRef.current = true;
+                      }}
+                      onBlur={() => {
+                        bodyFocusedRef.current = false;
+                        debouncedSaveBody.flush();
+                      }}
+                      onChange={(next) => {
+                        setBodyDraft(next);
+                        debouncedSaveBody(dateKey, next);
+                      }}
+                    />
+                  </Suspense>
 
                   {/* Activity on this day (objects created/updated on selected date) */}
                   <section className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F7]/70 p-4 dark:border-[#312F2A] dark:bg-[#21201C]/80">
