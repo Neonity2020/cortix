@@ -7,6 +7,7 @@ import {
   Plus,
   Trash2,
   X,
+  Youtube,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { PropertyRenderer } from '@/components/properties/registry';
@@ -24,11 +25,22 @@ const MarkdownEditor = lazy(() =>
 import { objectRepo } from '@cortix/db';
 import { EMOJI_PRESETS, ICON_NAMES, ObjectIcon } from '@/lib/icons';
 import { useI18n } from '@/lib/i18n';
-import { debounce, extractUniqueNoteLinks, formatTimestamp } from '@cortix/core';
+import { fetchYouTubeMetadata } from '@/lib/youtube';
+import {
+  YOUTUBE_CHANNEL_PROP_ID,
+  YOUTUBE_TYPE_ID,
+  YOUTUBE_URL_PROP_ID,
+  debounce,
+  extractUniqueNoteLinks,
+  findYouTubeUrlInObject,
+  formatTimestamp,
+  type ParsedYouTubeUrl,
+} from '@cortix/core';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import type { ObjectId, PropertyId, PropertyValue, SpaceObject } from '@cortix/core';
 import { ReferencedBySection } from './ReferencedBySection';
+import { YouTubePlayerCard } from './YouTubePlayerCard';
 
 const COVER_PRESETS = [
   'linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)',
@@ -75,6 +87,8 @@ export function ObjectDetailContent({
   const [bodyDraft, setBodyDraft] = useState('');
   const [coverUrlDraft, setCoverUrlDraft] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [ytSyncing, setYtSyncing] = useState(false);
+  const [ytSyncError, setYtSyncError] = useState<string | null>(null);
 
   const loadedObjectIdRef = useRef<ObjectId | null>(null);
   const titleFocusedRef = useRef(false);
@@ -90,6 +104,9 @@ export function ObjectDetailContent({
       if (!active) return;
       loadedObjectIdRef.current = objectId;
       setObj(loaded);
+      if (!isSameObject) {
+        setYtSyncError(null);
+      }
       if (!isSameObject || !titleFocusedRef.current) {
         setTitleDraft(loaded?.title ?? '');
       }
@@ -108,6 +125,10 @@ export function ObjectDetailContent({
 
   const schema = obj ? typesById[obj.typeId] : undefined;
   const detectedLinks = useMemo(() => extractUniqueNoteLinks(bodyDraft), [bodyDraft]);
+  const youtubeVideo = useMemo(
+    () => (obj && schema ? findYouTubeUrlInObject(schema, obj) : null),
+    [schema, obj],
+  );
 
   const debouncedSaveTitleAndBody = useMemo(
     () =>
@@ -156,6 +177,84 @@ export function ObjectDetailContent({
     );
   }
 
+  const handleSyncYouTubeMetadata = async (
+    targetObj: SpaceObject,
+    parsed: ParsedYouTubeUrl,
+    overwriteExisting: boolean,
+  ) => {
+    setYtSyncing(true);
+    setYtSyncError(null);
+    try {
+      const meta = await fetchYouTubeMetadata(parsed.canonicalUrl);
+      if (!meta) {
+        if (overwriteExisting) {
+          setYtSyncError(t('youtube.metadataFetchFailed'));
+        }
+        return;
+      }
+
+      const defaultPrefix = t('table.untitledPrefix', { name: schema.name });
+      const trimmedTitle = targetObj.title.trim();
+      const isDefaultTitle =
+        !trimmedTitle ||
+        trimmedTitle === defaultPrefix ||
+        trimmedTitle === 'Untitled' ||
+        trimmedTitle === 'Untitled YouTube' ||
+        trimmedTitle === '未命名 YouTube' ||
+        trimmedTitle === '无标题';
+
+      const nextTitle =
+        meta.title && (overwriteExisting || isDefaultTitle)
+          ? meta.title
+          : targetObj.title;
+
+      const hasChannelProp = schema.properties.some(
+        (p) => p.id === YOUTUBE_CHANNEL_PROP_ID,
+      );
+      const currentChannel = targetObj.properties[YOUTUBE_CHANNEL_PROP_ID];
+      const hasChannelValue =
+        typeof currentChannel === 'string' && currentChannel.trim().length > 0;
+
+      const nextProperties = { ...targetObj.properties };
+      let channelChanged = false;
+      if (
+        hasChannelProp &&
+        meta.authorName &&
+        (overwriteExisting || !hasChannelValue) &&
+        currentChannel !== meta.authorName
+      ) {
+        nextProperties[YOUTUBE_CHANNEL_PROP_ID] = meta.authorName;
+        channelChanged = true;
+      }
+
+      if (nextTitle === targetObj.title && !channelChanged) {
+        return;
+      }
+
+      const saved = await objectRepo.updateObject(
+        {
+          ...targetObj,
+          title: nextTitle,
+          properties: nextProperties,
+        },
+        schema,
+      );
+      setObj(saved);
+      if (overwriteExisting || !titleFocusedRef.current) {
+        setTitleDraft(saved.title);
+      }
+      upsertSummary({
+        id: saved.id,
+        typeId: saved.typeId,
+        title: saved.title,
+        icon: saved.icon,
+      });
+      bumpDataVersion();
+    } finally {
+      setYtSyncing(false);
+    }
+  };
+
   const handlePropertyChange = async (propertyId: PropertyId, value: PropertyValue) => {
     const saved = await objectRepo.updateObjectProperty(
       obj.id,
@@ -165,6 +264,13 @@ export function ObjectDetailContent({
     );
     setObj(saved);
     bumpDataVersion();
+
+    if (propertyId === YOUTUBE_URL_PROP_ID && typeof value === 'string') {
+      const parsed = findYouTubeUrlInObject(schema, saved);
+      if (parsed) {
+        void handleSyncYouTubeMetadata(saved, parsed, false);
+      }
+    }
   };
 
   const handleIconChange = async (nextIcon: string) => {
@@ -481,6 +587,26 @@ export function ObjectDetailContent({
               />
             </div>
           </section>
+
+          {/* Embedded YouTube Player / Hint */}
+          {youtubeVideo ? (
+            <YouTubePlayerCard
+              video={youtubeVideo}
+              title={obj.title}
+              syncing={ytSyncing}
+              syncError={ytSyncError}
+              onSyncMetadata={
+                schema.id === YOUTUBE_TYPE_ID
+                  ? () => void handleSyncYouTubeMetadata(obj, youtubeVideo, true)
+                  : undefined
+              }
+            />
+          ) : schema.id === YOUTUBE_TYPE_ID ? (
+            <div className="flex items-center gap-2 rounded-xl border border-dashed border-[#E7E5E0] bg-[#FAF9F7] px-3.5 py-2.5 text-xs text-[#6E6A61] dark:border-[#312F2A] dark:bg-[#21201C] dark:text-[#A39E93]">
+              <Youtube size={15} className="shrink-0 text-red-600 dark:text-red-400" />
+              <span>{t('youtube.emptyUrlHint')}</span>
+            </div>
+          ) : null}
 
           {/* Referenced By (Reverse Relations) */}
           <ReferencedBySection objectId={obj.id} onOpenObject={onOpenObject} />

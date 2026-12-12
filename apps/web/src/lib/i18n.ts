@@ -553,6 +553,22 @@ const en = {
     confirmDeleteDesc:
       'This permanently deletes this day’s journal note and removes any links pointing to it.',
   },
+  youtube: {
+    addFromUrl: 'Add from URL',
+    addFromUrlTitle: 'Add YouTube Video',
+    urlPlaceholder: 'https://www.youtube.com/watch?v=... or youtu.be/...',
+    invalidUrl: 'Please enter a valid YouTube video URL',
+    creating: 'Adding...',
+    addVideo: 'Add Video',
+    watchOnYouTube: 'Open on YouTube',
+    playVideo: 'Play embedded video',
+    closePlayer: 'Close player',
+    fetchMetadata: 'Fetch info',
+    fetchingMetadata: 'Fetching...',
+    metadataFetchFailed: 'Could not fetch video metadata',
+    startsAt: 'Starts at {time}',
+    emptyUrlHint: 'Paste a YouTube video link in Video URL above to embed the player and thumbnail.',
+  },
 } as const;
 
 export type TranslationDict = WidenStrings<typeof en>;
@@ -1085,6 +1101,22 @@ const zh: TranslationDict = {
     deleteEntry: '删除当日日志',
     confirmDeleteTitle: '确认删除 {date} 的日志？',
     confirmDeleteDesc: '此操作将永久删除该日日志内容，并移除指向它的关联链接。',
+  },
+  youtube: {
+    addFromUrl: '从链接添加',
+    addFromUrlTitle: '添加 YouTube 视频',
+    urlPlaceholder: 'https://www.youtube.com/watch?v=... 或 youtu.be/...',
+    invalidUrl: '请输入有效的 YouTube 视频链接',
+    creating: '正在添加...',
+    addVideo: '添加视频',
+    watchOnYouTube: '在 YouTube 打开',
+    playVideo: '播放内嵌视频',
+    closePlayer: '收起播放器',
+    fetchMetadata: '获取视频信息',
+    fetchingMetadata: '获取中...',
+    metadataFetchFailed: '未能获取视频信息',
+    startsAt: '从 {time} 开始',
+    emptyUrlHint: '在上方「Video URL」中粘贴 YouTube 链接，即可自动嵌入播放器与封面。',
   },
 };
 

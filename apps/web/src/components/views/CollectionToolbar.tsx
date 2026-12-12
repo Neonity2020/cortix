@@ -2,6 +2,8 @@ import * as Popover from '@radix-ui/react-popover';
 import {
   Columns3,
   LayoutGrid,
+  Link2,
+  Loader2,
   Plus,
   Search,
   Settings2,
@@ -14,7 +16,7 @@ import { cn } from '@/lib/cn';
 import { useI18n } from '@/lib/i18n';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
-import type { ObjectTypeSchema } from '@cortix/core';
+import { parseYouTubeUrl, type ObjectTypeSchema } from '@cortix/core';
 import type { CollectionView, ViewLayout } from '@cortix/core';
 import { FilterBuilder } from './FilterBuilder';
 import { SortBuilder } from './SortBuilder';
@@ -32,6 +34,7 @@ interface CollectionToolbarProps {
   onDeleteView: (viewId: string) => Promise<void>;
   onSearchChange: (val: string) => void;
   onCreateObject: () => Promise<void>;
+  onCreateYouTubeFromUrl?: (rawUrl: string) => Promise<void>;
 }
 
 export function CollectionToolbar({
@@ -47,6 +50,7 @@ export function CollectionToolbar({
   onDeleteView,
   onSearchChange,
   onCreateObject,
+  onCreateYouTubeFromUrl,
 }: CollectionToolbarProps) {
   const openSchemaModal = useWorkspaceStore((s) => s.openSchemaModal);
   const showQueryStats = useSettingsStore((s) => s.showQueryStats);
@@ -55,6 +59,10 @@ export function CollectionToolbar({
   const [newViewOpen, setNewViewOpen] = useState(false);
   const [newViewName, setNewViewName] = useState('');
   const [newViewLayout, setNewViewLayout] = useState<ViewLayout>('table');
+  const [ytPopoverOpen, setYtPopoverOpen] = useState(false);
+  const [ytUrlDraft, setYtUrlDraft] = useState('');
+  const [ytUrlError, setYtUrlError] = useState(false);
+  const [ytCreating, setYtCreating] = useState(false);
 
   const columnVisibilityMap = new Map(
     (activeView.columnState ?? []).map((c) => [c.propertyId, c.visible]),
@@ -115,6 +123,92 @@ export function CollectionToolbar({
             <Settings2 size={14} />
             <span>{t('toolbar.schema')}</span>
           </button>
+
+          {onCreateYouTubeFromUrl && (
+            <Popover.Root
+              open={ytPopoverOpen}
+              onOpenChange={(next) => {
+                setYtPopoverOpen(next);
+                if (!next) {
+                  setYtUrlError(false);
+                }
+              }}
+            >
+              <Popover.Trigger asChild>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E5E0] bg-white px-3 py-1.5 text-xs font-medium text-[#4A4740] transition hover:bg-[#F9F8F6] hover:text-[#1C1B18] dark:border-[#312F2A] dark:bg-[#1C1B18] dark:text-[#C5C0B6] dark:hover:bg-[#262420] dark:hover:text-[#F2F0EB]"
+                >
+                  <Link2 size={14} className="text-red-600 dark:text-red-400" />
+                  <span>{t('youtube.addFromUrl')}</span>
+                </button>
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Content
+                  align="end"
+                  sideOffset={6}
+                  className="z-50 w-80 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-3.5 shadow-xl dark:border-[#312F2A] dark:bg-[#23221E]"
+                >
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const parsed = parseYouTubeUrl(ytUrlDraft);
+                      if (!parsed) {
+                        setYtUrlError(true);
+                        return;
+                      }
+                      setYtCreating(true);
+                      try {
+                        await onCreateYouTubeFromUrl(ytUrlDraft);
+                        setYtUrlDraft('');
+                        setYtUrlError(false);
+                        setYtPopoverOpen(false);
+                      } finally {
+                        setYtCreating(false);
+                      }
+                    }}
+                    className="space-y-2.5"
+                  >
+                    <div className="text-xs font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
+                      {t('youtube.addFromUrlTitle')}
+                    </div>
+                    <input
+                      type="text"
+                      inputMode="url"
+                      autoFocus
+                      value={ytUrlDraft}
+                      onChange={(e) => {
+                        setYtUrlDraft(e.target.value);
+                        if (ytUrlError) setYtUrlError(false);
+                      }}
+                      placeholder={t('youtube.urlPlaceholder')}
+                      className={cn(
+                        'w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs text-[#1C1B18] focus:outline-none dark:bg-[#1C1B18] dark:text-[#F2F0EB]',
+                        ytUrlError
+                          ? 'border-red-500'
+                          : 'border-[#E7E5E0] focus:border-[#1C1B18] dark:border-[#312F2A] dark:focus:border-[#F2F0EB]',
+                      )}
+                    />
+                    {ytUrlError && (
+                      <p className="text-[11px] font-medium text-red-600 dark:text-red-400">
+                        {t('youtube.invalidUrl')}
+                      </p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={ytCreating}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#1C1B18] py-1.5 text-xs font-medium text-white hover:bg-[#33312C] disabled:opacity-50 dark:bg-[#F2F0EB] dark:text-[#1C1B18] dark:hover:bg-[#E0DDD6]"
+                    >
+                      {ytCreating && <Loader2 size={12} className="animate-spin" />}
+                      <span>
+                        {ytCreating ? t('youtube.creating') : t('youtube.addVideo')}
+                      </span>
+                    </button>
+                  </form>
+                </Popover.Content>
+              </Popover.Portal>
+            </Popover.Root>
+          )}
 
           <button
             type="button"

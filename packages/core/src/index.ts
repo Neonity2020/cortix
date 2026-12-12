@@ -9,3 +9,4 @@ export * from './noteLinks';
 export * from './markdown';
 export * from './attachments';
 export * from './dailyNotes';
+export * from './youtube';

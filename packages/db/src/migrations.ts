@@ -5,6 +5,14 @@ import {
   DAILY_NOTE_MOOD_PROP_ID,
   DAILY_NOTE_TAGS_PROP_ID,
   DAILY_NOTE_TYPE_ID,
+  YOUTUBE_CHANNEL_PROP_ID,
+  YOUTUBE_DURATION_PROP_ID,
+  YOUTUBE_FAVORITE_PROP_ID,
+  YOUTUBE_PUBLISHED_PROP_ID,
+  YOUTUBE_STATUS_PROP_ID,
+  YOUTUBE_TAGS_PROP_ID,
+  YOUTUBE_TYPE_ID,
+  YOUTUBE_URL_PROP_ID,
   dailyNoteIdForDate,
   formatLocalDateKey,
   generateId,
@@ -215,6 +223,137 @@ async function ensureObjectTypeProperties(
 }
 
 /**
+ * Builds the built-in `type_youtube` object type schema for YouTube videos,
+ * talks, tutorials, and structured watch notes.
+ */
+export function buildYouTubeTypeSchema(now: number): ObjectTypeSchema {
+  return {
+    id: YOUTUBE_TYPE_ID,
+    spaceId: DEFAULT_SPACE_ID,
+    name: 'YouTube',
+    pluralName: 'YouTube',
+    icon: 'Youtube',
+    color: '#DC2626',
+    description: 'Curated YouTube videos, talks, tutorials, and study notes.',
+    isSystem: false,
+    createdAt: now,
+    updatedAt: now,
+    properties: [
+      {
+        id: YOUTUBE_URL_PROP_ID,
+        name: 'Video URL',
+        type: 'url',
+        isVisibleInCard: false,
+        config: { placeholder: 'https://www.youtube.com/watch?v=...' },
+      },
+      {
+        id: YOUTUBE_CHANNEL_PROP_ID,
+        name: 'Channel',
+        type: 'text',
+        isVisibleInCard: true,
+        config: { placeholder: 'e.g. 3Blue1Brown' },
+      },
+      {
+        id: YOUTUBE_STATUS_PROP_ID,
+        name: 'Status',
+        type: 'select',
+        isVisibleInCard: true,
+        config: {
+          options: [
+            { id: 'opt_yt_towatch', label: 'To Watch', color: 'gray' },
+            { id: 'opt_yt_watching', label: 'Watching', color: 'amber' },
+            { id: 'opt_yt_watched', label: 'Watched', color: 'green' },
+          ],
+        },
+      },
+      {
+        id: YOUTUBE_DURATION_PROP_ID,
+        name: 'Duration',
+        type: 'text',
+        isVisibleInCard: true,
+        config: { placeholder: 'e.g. 18:42' },
+      },
+      {
+        id: YOUTUBE_PUBLISHED_PROP_ID,
+        name: 'Published',
+        type: 'date',
+        isVisibleInCard: false,
+        config: { includeTime: false },
+      },
+      {
+        id: YOUTUBE_TAGS_PROP_ID,
+        name: 'Tags',
+        type: 'relation',
+        isVisibleInCard: true,
+        config: {
+          targetTypeId: 'type_tag',
+          allowMultiple: true,
+        },
+      },
+      {
+        id: YOUTUBE_FAVORITE_PROP_ID,
+        name: 'Favorite',
+        type: 'checkbox',
+        isVisibleInCard: false,
+        config: {},
+      },
+    ],
+  };
+}
+
+/**
+ * Idempotently ensures the built-in `type_youtube` object type and default
+ * views exist on both newly seeded workspaces and existing upgraded databases.
+ */
+async function ensureYouTubeObjectType(): Promise<void> {
+  const existing = await dbClient.query<{ id: string }>(
+    'SELECT id FROM object_types WHERE id = ?',
+    [YOUTUBE_TYPE_ID],
+  );
+  if (existing.length > 0) return;
+
+  const now = Date.now();
+  const youtubeType = buildYouTubeTypeSchema(now);
+  const defaultViewConfig = JSON.stringify({
+    filters: [],
+    filterConjunction: 'and',
+    sorts: [],
+  });
+
+  const statements: SqlStatement[] = [
+    {
+      sql: `INSERT OR IGNORE INTO object_types
+        (id, space_id, name, plural_name, icon, color, description, properties_json, is_system, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+      params: [
+        youtubeType.id,
+        youtubeType.spaceId,
+        youtubeType.name,
+        youtubeType.pluralName,
+        youtubeType.icon,
+        youtubeType.color,
+        youtubeType.description ?? null,
+        JSON.stringify(youtubeType.properties),
+        youtubeType.createdAt,
+        youtubeType.updatedAt,
+      ],
+    },
+    {
+      sql: `INSERT OR IGNORE INTO collection_views (id, type_id, name, layout, config_json)
+        VALUES (?, ?, ?, ?, ?)`,
+      params: ['view_youtube_cards', YOUTUBE_TYPE_ID, 'Cards', 'gallery', defaultViewConfig],
+    },
+    {
+      sql: `INSERT OR IGNORE INTO collection_views (id, type_id, name, layout, config_json)
+        VALUES (?, ?, ?, ?, ?)`,
+      params: ['view_youtube_all', YOUTUBE_TYPE_ID, 'All', 'table', defaultViewConfig],
+    },
+  ];
+
+  await dbClient.transaction(statements);
+}
+
+/**
  * Idempotently ensures the built-in Book `Cover` image property exists on
  * both newly seeded workspaces and existing upgraded databases (mirrors
  * ensureDailyNoteSystemType above).
@@ -285,11 +424,13 @@ export async function runMigrationsAndSeed(): Promise<{ backend: PersistenceBack
   if (existingCount === 0) {
     await seedInitialData();
     await ensureDailyNoteSystemType();
+    await ensureYouTubeObjectType();
     await ensureBookCoverProperty();
     await ensureBookPdfProperty();
     await seedTodayWelcomeDailyNote();
   } else {
     await ensureDailyNoteSystemType();
+    await ensureYouTubeObjectType();
     await ensureBookCoverProperty();
     await ensureBookPdfProperty();
   }
@@ -301,6 +442,7 @@ export async function resetWorkspaceData(): Promise<{ backend: PersistenceBacken
   const { backend } = await dbClient.reset(SCHEMA_SQL);
   await seedInitialData();
   await ensureDailyNoteSystemType();
+  await ensureYouTubeObjectType();
   await seedTodayWelcomeDailyNote();
   return { backend };
 }
@@ -518,7 +660,8 @@ async function seedInitialData(): Promise<void> {
     ],
   };
 
-  const types = [tagType, pageType, personType, bookType];
+  const youtubeType = buildYouTubeTypeSchema(now + 4);
+  const types = [tagType, pageType, personType, bookType, youtubeType];
 
   const seedObjects: SpaceObject[] = [
     // Tags
@@ -961,6 +1104,57 @@ async function seedInitialData(): Promise<void> {
       createdAt: now + 14,
       updatedAt: now + 14,
     },
+    // YouTube videos
+    {
+      id: 'obj_youtube_nn',
+      spaceId: DEFAULT_SPACE_ID,
+      typeId: YOUTUBE_TYPE_ID,
+      title: 'But what is a neural network? | Deep learning chapter 1',
+      icon: 'Youtube',
+      properties: {
+        [YOUTUBE_URL_PROP_ID]: 'https://www.youtube.com/watch?v=aircAruvnKk',
+        [YOUTUBE_CHANNEL_PROP_ID]: '3Blue1Brown',
+        [YOUTUBE_STATUS_PROP_ID]: 'opt_yt_watched',
+        [YOUTUBE_DURATION_PROP_ID]: '19:13',
+        [YOUTUBE_PUBLISHED_PROP_ID]: '2017-10-05',
+        [YOUTUBE_TAGS_PROP_ID]: ['obj_tag_2'],
+        [YOUTUBE_FAVORITE_PROP_ID]: true,
+      },
+      plainBody: [
+        '## Key Takeaways',
+        '',
+        '- A neuron holds an activation in `[0, 1]`; weights and biases define how one layer influences the next.',
+        '- Hidden layers learn intermediate edge and sub-pattern detectors before the final digit classification.',
+      ].join('\n'),
+      isArchived: false,
+      createdAt: now + 15,
+      updatedAt: now + 15,
+    },
+    {
+      id: 'obj_youtube_inventing',
+      spaceId: DEFAULT_SPACE_ID,
+      typeId: YOUTUBE_TYPE_ID,
+      title: 'Bret Victor — Inventing on Principle',
+      icon: 'Youtube',
+      properties: {
+        [YOUTUBE_URL_PROP_ID]: 'https://www.youtube.com/watch?v=PUv66718DII',
+        [YOUTUBE_CHANNEL_PROP_ID]: 'CUSEC',
+        [YOUTUBE_STATUS_PROP_ID]: 'opt_yt_towatch',
+        [YOUTUBE_DURATION_PROP_ID]: '54:20',
+        [YOUTUBE_PUBLISHED_PROP_ID]: '2012-02-01',
+        [YOUTUBE_TAGS_PROP_ID]: ['obj_tag_1'],
+        [YOUTUBE_FAVORITE_PROP_ID]: true,
+      },
+      plainBody: [
+        '## Watch Focus',
+        '',
+        '- Creators need an immediate connection to what they are making.',
+        '- Live feedback loops turn abstract manipulation into direct insight.',
+      ].join('\n'),
+      isArchived: false,
+      createdAt: now + 16,
+      updatedAt: now + 16,
+    },
   ];
 
   const statements: SqlStatement[] = [];
@@ -989,14 +1183,25 @@ async function seedInitialData(): Promise<void> {
         t.updatedAt,
       ],
     });
-    statements.push({
-      sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json) VALUES (?, ?, ?, ?, ?)',
-      params: [generateId('view'), t.id, 'All', 'table', defaultViewConfig],
-    });
-    statements.push({
-      sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json) VALUES (?, ?, ?, ?, ?)',
-      params: [generateId('view'), t.id, 'Cards', 'gallery', defaultViewConfig],
-    });
+    if (t.id === YOUTUBE_TYPE_ID) {
+      statements.push({
+        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json) VALUES (?, ?, ?, ?, ?)',
+        params: ['view_youtube_cards', t.id, 'Cards', 'gallery', defaultViewConfig],
+      });
+      statements.push({
+        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json) VALUES (?, ?, ?, ?, ?)',
+        params: ['view_youtube_all', t.id, 'All', 'table', defaultViewConfig],
+      });
+    } else {
+      statements.push({
+        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json) VALUES (?, ?, ?, ?, ?)',
+        params: [generateId('view'), t.id, 'All', 'table', defaultViewConfig],
+      });
+      statements.push({
+        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json) VALUES (?, ?, ?, ?, ?)',
+        params: [generateId('view'), t.id, 'Cards', 'gallery', defaultViewConfig],
+      });
+    }
   }
 
   for (const o of seedObjects) {
@@ -1031,6 +1236,8 @@ async function seedInitialData(): Promise<void> {
     ['obj_book_dispossessed', 'prop_book_author', 'obj_person_leguin'],
     ['obj_book_notes', 'prop_book_author', 'obj_person_andy'],
     ['obj_book_steering', 'prop_book_author', 'obj_person_leguin'],
+    ['obj_youtube_nn', YOUTUBE_TAGS_PROP_ID, 'obj_tag_2'],
+    ['obj_youtube_inventing', YOUTUBE_TAGS_PROP_ID, 'obj_tag_1'],
   ];
 
   for (const [src, propId, target] of relationEdges) {

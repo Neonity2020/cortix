@@ -53,6 +53,7 @@ import {
   PenLine,
   PenTool,
   Pin,
+  Play,
   Quote,
   Rocket,
   ScrollText,
@@ -67,6 +68,8 @@ import {
   Trophy,
   User,
   Users,
+  Video,
+  Youtube,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -125,6 +128,9 @@ export const ICON_REGISTRY: Record<string, LucideIcon> = {
   Paperclip,
   Search,
   // Media & everyday life
+  Youtube,
+  Video,
+  Play,
   Camera,
   Image,
   Mic,

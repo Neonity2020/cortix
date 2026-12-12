@@ -2,13 +2,19 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { objectRepo } from '@cortix/db';
 import { viewRepo } from '@cortix/db';
 import { useI18n } from '@/lib/i18n';
+import { fetchYouTubeMetadata } from '@/lib/youtube';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
-import type {
-  ObjectTypeId,
-  PropertyId,
-  PropertyValue,
-  SpaceObject,
+import {
+  YOUTUBE_CHANNEL_PROP_ID,
+  YOUTUBE_STATUS_PROP_ID,
+  YOUTUBE_TYPE_ID,
+  YOUTUBE_URL_PROP_ID,
+  parseYouTubeUrl,
+  type ObjectTypeId,
+  type PropertyId,
+  type PropertyValue,
+  type SpaceObject,
 } from '@cortix/core';
 import type { CollectionView, ViewLayout } from '@cortix/core';
 import { CollectionToolbar } from './CollectionToolbar';
@@ -239,6 +245,40 @@ export function CollectionPage({ typeId }: CollectionPageProps) {
     }
   };
 
+  const handleCreateYouTubeFromUrl = async (rawUrl: string) => {
+    const parsed = parseYouTubeUrl(rawUrl);
+    if (!parsed) return;
+
+    const meta = await fetchYouTubeMetadata(parsed.canonicalUrl);
+    const props: Record<PropertyId, PropertyValue> = {
+      [YOUTUBE_URL_PROP_ID]: parsed.canonicalUrl,
+      [YOUTUBE_STATUS_PROP_ID]: 'opt_yt_towatch',
+    };
+    if (meta?.authorName) {
+      props[YOUTUBE_CHANNEL_PROP_ID] = meta.authorName;
+    }
+
+    const created = await objectRepo.createObject(
+      {
+        spaceId: schema.spaceId,
+        typeId: schema.id,
+        title: meta?.title || t('table.untitledPrefix', { name: schema.name }),
+        icon: schema.icon,
+        properties: props,
+      },
+      schema,
+    );
+    upsertSummary({
+      id: created.id,
+      typeId: created.typeId,
+      title: created.title,
+      icon: created.icon,
+    });
+    await refreshCounts();
+    bumpDataVersion();
+    openPeek(created.id);
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <CollectionToolbar
@@ -254,6 +294,9 @@ export function CollectionPage({ typeId }: CollectionPageProps) {
         onDeleteView={handleDeleteView}
         onSearchChange={setSearch}
         onCreateObject={handleCreateObject}
+        onCreateYouTubeFromUrl={
+          schema.id === YOUTUBE_TYPE_ID ? handleCreateYouTubeFromUrl : undefined
+        }
       />
 
       <Suspense

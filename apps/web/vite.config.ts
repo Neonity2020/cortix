@@ -3,9 +3,16 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { cortixAttachmentsPlugin } from './vite-attachments-plugin';
 import { cortixPiAiPlugin } from './vite-pi-ai-plugin';
+import { cortixYouTubePlugin } from './vite-youtube-plugin';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), cortixAttachmentsPlugin(), cortixPiAiPlugin()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    cortixAttachmentsPlugin(),
+    cortixPiAiPlugin(),
+    cortixYouTubePlugin(),
+  ],
   resolve: {
     alias: {
       '@': decodeURIComponent(new URL('./src', import.meta.url).pathname),

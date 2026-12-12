@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Plus } from 'lucide-react';
+import { Play, Plus, Youtube } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PropertyRenderer } from '@/components/properties/registry';
 import { useResolvedImageUrl } from '@/components/properties/ImageCell';
@@ -7,6 +7,10 @@ import { useI18n } from '@/lib/i18n';
 import { ObjectIcon } from '@/lib/icons';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import {
+  YOUTUBE_CHANNEL_PROP_ID,
+  YOUTUBE_DURATION_PROP_ID,
+  YOUTUBE_TYPE_ID,
+  findYouTubeUrlInObject,
   stripMarkdown,
   type ObjectTypeSchema,
   type PropertySchema,
@@ -19,10 +23,10 @@ interface ObjectGalleryViewProps {
   onCreateObject: () => Promise<void>;
 }
 
-function getColumnCount(width: number, isBookLike = false): number {
-  // Book-like galleries (schema has an image/cover field) cap at 3 across
-  // so cards stay wide enough for the cover + text split beside each other.
-  if (isBookLike) {
+function getColumnCount(width: number, capAtThree = false): number {
+  // Book-like & YouTube galleries cap at 3 across so covers and 16:9
+  // thumbnails keep comfortable proportions.
+  if (capAtThree) {
     if (width >= 1024) return 3;
     if (width >= 640) return 2;
     return 1;
@@ -47,19 +51,21 @@ export function ObjectGalleryView({
     () => schema.properties.some((p) => p.type === 'image'),
     [schema.properties],
   );
+  const isYouTubeLike = schema.id === YOUTUBE_TYPE_ID;
+  const capAtThree = isBookLike || isYouTubeLike;
 
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    setCols(getColumnCount(el.clientWidth, isBookLike));
+    setCols(getColumnCount(el.clientWidth, capAtThree));
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        setCols(getColumnCount(entry.contentRect.width, isBookLike));
+        setCols(getColumnCount(entry.contentRect.width, capAtThree));
       }
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [isBookLike]);
+  }, [capAtThree]);
 
   const cardProperties = useMemo(
     () => schema.properties.filter((p) => p.isVisibleInCard),
@@ -77,8 +83,8 @@ export function ObjectGalleryView({
   const rowVirtualizer = useVirtualizer({
     count: rowChunks.length,
     getScrollElement: () => scrollRef.current,
-    // Card height (252px, or 272px for book-like galleries) + 16px row gap.
-    estimateSize: () => (isBookLike ? 288 : 268),
+    // Card height + 16px row gap.
+    estimateSize: () => (isYouTubeLike ? 328 : isBookLike ? 288 : 268),
     overscan: 4,
   });
 
@@ -275,6 +281,83 @@ function GalleryCard({ obj, schema, cardProperties, onOpen }: GalleryCardProps) 
             {/* Spine highlight */}
             <span className="pointer-events-none absolute inset-y-0 left-0 w-[7px] bg-gradient-to-r from-black/30 via-white/15 to-transparent" />
           </div>
+        </div>
+      </article>
+    );
+  }
+
+  const ytVideo = findYouTubeUrlInObject(schema, obj);
+  if (schema.id === YOUTUBE_TYPE_ID || ytVideo) {
+    const channelVal = obj.properties[YOUTUBE_CHANNEL_PROP_ID];
+    const channel = typeof channelVal === 'string' && channelVal.trim() ? channelVal.trim() : null;
+    const durationVal = obj.properties[YOUTUBE_DURATION_PROP_ID];
+    const duration =
+      typeof durationVal === 'string' && durationVal.trim() ? durationVal.trim() : null;
+    const ytExtraProps = nonEmptyProperties.filter(
+      (p) => p.id !== YOUTUBE_CHANNEL_PROP_ID && p.id !== YOUTUBE_DURATION_PROP_ID,
+    );
+
+    return (
+      <article
+        onClick={() => onOpen(obj.id)}
+        className="group flex h-[312px] cursor-pointer flex-col overflow-hidden rounded-xl border border-[#E7E5E0] bg-white shadow-2xs transition hover:-translate-y-0.5 hover:border-[#C9C3B8] hover:shadow-md dark:border-[#312F2A] dark:bg-[#23221E] dark:hover:border-[#4D4A42]"
+      >
+        <div className="relative aspect-video w-full shrink-0 overflow-hidden border-b border-[#EFECE6] bg-[#161513] dark:border-[#2A2824]">
+          {ytVideo ? (
+            <>
+              <img
+                src={ytVideo.thumbnailUrl}
+                alt={obj.title || ''}
+                draggable={false}
+                className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+              />
+              <span className="pointer-events-none absolute inset-0 bg-black/10 transition group-hover:bg-black/25" />
+              <span className="pointer-events-none absolute top-1/2 left-1/2 flex h-10 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-xl bg-red-600/90 text-white shadow-md transition group-hover:scale-105 group-hover:bg-red-600">
+                <Play size={18} fill="currentColor" className="ml-0.5" />
+              </span>
+            </>
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-[#FAF9F7] dark:bg-[#1C1B18]">
+              <Youtube size={32} className="text-red-500/75" />
+            </div>
+          )}
+          {duration && (
+            <span className="absolute right-2 bottom-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white">
+              {duration}
+            </span>
+          )}
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col p-3">
+          <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[#1C1B18] group-hover:text-red-700 dark:text-[#F2F0EB] dark:group-hover:text-red-400">
+            {obj.title || t('common.untitled')}
+          </h3>
+          {channel && (
+            <p className="mt-1 truncate text-xs text-[#6E6A61] dark:text-[#A39E93]">
+              {channel}
+            </p>
+          )}
+          {ytExtraProps.length > 0 && (
+            <div className="mt-auto space-y-1 overflow-hidden pt-2">
+              {ytExtraProps.slice(0, 2).map((prop) => (
+                <div key={prop.id} className="flex items-center justify-between gap-2 text-xs">
+                  <span className="shrink-0 text-[11px] text-[#8C877C] dark:text-[#9E998E]">
+                    {prop.name}
+                  </span>
+                  <div className="min-w-0 truncate">
+                    <PropertyRenderer
+                      typeId={schema.id}
+                      property={prop}
+                      value={obj.properties[prop.id]}
+                      mode="cell"
+                      readOnly
+                      onChange={() => {}}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </article>
     );
