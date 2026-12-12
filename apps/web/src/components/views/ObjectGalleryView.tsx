@@ -2,10 +2,16 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PropertyRenderer } from '@/components/properties/registry';
+import { useResolvedImageUrl } from '@/components/properties/ImageCell';
 import { useI18n } from '@/lib/i18n';
 import { ObjectIcon } from '@/lib/icons';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
-import { stripMarkdown, type ObjectTypeSchema, type SpaceObject } from '@cortix/core';
+import {
+  stripMarkdown,
+  type ObjectTypeSchema,
+  type PropertySchema,
+  type SpaceObject,
+} from '@cortix/core';
 
 interface ObjectGalleryViewProps {
   schema: ObjectTypeSchema;
@@ -13,7 +19,14 @@ interface ObjectGalleryViewProps {
   onCreateObject: () => Promise<void>;
 }
 
-function getColumnCount(width: number): number {
+function getColumnCount(width: number, isBookLike = false): number {
+  // Book-like galleries (schema has an image/cover field) cap at 3 across
+  // so cards stay wide enough for the cover + text split beside each other.
+  if (isBookLike) {
+    if (width >= 1024) return 3;
+    if (width >= 640) return 2;
+    return 1;
+  }
   if (width >= 1280) return 4;
   if (width >= 1024) return 3;
   if (width >= 640) return 2;
@@ -30,18 +43,23 @@ export function ObjectGalleryView({
   const scrollRef = useRef<HTMLDivElement>(null);
   const [cols, setCols] = useState(3);
 
+  const isBookLike = useMemo(
+    () => schema.properties.some((p) => p.type === 'image'),
+    [schema.properties],
+  );
+
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    setCols(getColumnCount(el.clientWidth));
+    setCols(getColumnCount(el.clientWidth, isBookLike));
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        setCols(getColumnCount(entry.contentRect.width));
+        setCols(getColumnCount(entry.contentRect.width, isBookLike));
       }
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [isBookLike]);
 
   const cardProperties = useMemo(
     () => schema.properties.filter((p) => p.isVisibleInCard),
@@ -59,7 +77,8 @@ export function ObjectGalleryView({
   const rowVirtualizer = useVirtualizer({
     count: rowChunks.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => 228,
+    // Card height (252px, or 272px for book-like galleries) + 16px row gap.
+    estimateSize: () => (isBookLike ? 288 : 268),
     overscan: 4,
   });
 
@@ -104,95 +123,181 @@ export function ObjectGalleryView({
                 left: 0,
                 width: '100%',
                 transform: `translateY(${virtualRow.start}px)`,
+                gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
               }}
-              className="grid grid-cols-1 gap-4 pb-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+              className="grid gap-4 pb-4"
             >
               {items.map((obj) => (
-                <article
+                <GalleryCard
                   key={obj.id}
-                  onClick={() => openPeek(obj.id)}
-                  className="group flex h-[212px] cursor-pointer flex-col overflow-hidden rounded-xl border border-[#E7E5E0] bg-white shadow-2xs transition hover:-translate-y-0.5 hover:border-[#C9C3B8] hover:shadow-md dark:border-[#312F2A] dark:bg-[#23221E] dark:hover:border-[#4D4A42]"
-                >
-                  {/* Cover image / accent banner */}
-                  {obj.coverImage ? (
-                    obj.coverImage.startsWith('linear-gradient') ? (
-                      <div
-                        className="h-20 w-full shrink-0 border-b border-[#EFECE6] dark:border-[#2A2824]"
-                        style={{ background: obj.coverImage }}
-                      />
-                    ) : (
-                      <img
-                        src={obj.coverImage}
-                        alt=""
-                        className="h-20 w-full shrink-0 border-b border-[#EFECE6] object-cover dark:border-[#2A2824]"
-                      />
-                    )
-                  ) : (
-                    <div
-                      className="h-2 w-full shrink-0"
-                      style={{ backgroundColor: `${schema.color}35` }}
-                    />
-                  )}
-
-                  <div className="flex min-h-0 flex-1 flex-col p-3.5">
-                    <div className="mb-2 flex items-start gap-2">
-                      <div className="mt-0.5 shrink-0">
-                        <ObjectIcon
-                          icon={obj.icon ?? schema.icon}
-                          color={schema.color}
-                          size={16}
-                        />
-                      </div>
-                      <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[#1C1B18] group-hover:text-amber-800 dark:text-[#F2F0EB] dark:group-hover:text-amber-300">
-                        {obj.title || t('common.untitled')}
-                      </h3>
-                    </div>
-
-                    {cardProperties.length > 0 ? (
-                      <div className="mt-auto space-y-1.5 overflow-hidden pt-1">
-                        {cardProperties.slice(0, 4).map((prop) => {
-                          const val = obj.properties[prop.id];
-                          if (
-                            val === undefined ||
-                            val === null ||
-                            (Array.isArray(val) && val.length === 0)
-                          ) {
-                            return null;
-                          }
-                          return (
-                            <div
-                              key={prop.id}
-                              className="flex items-center justify-between gap-2 text-xs"
-                            >
-                              <span className="shrink-0 text-[11px] text-[#8C877C] dark:text-[#9E998E]">
-                                {prop.name}
-                              </span>
-                              <div className="min-w-0 truncate">
-                                <PropertyRenderer
-                                  typeId={schema.id}
-                                  property={prop}
-                                  value={val}
-                                  mode="cell"
-                                  readOnly
-                                  onChange={() => {}}
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-[#6E6A61] dark:text-[#A39E93]">
-                        {stripMarkdown(obj.plainBody) || t('gallery.noNotesYet')}
-                      </p>
-                    )}
-                  </div>
-                </article>
+                  obj={obj}
+                  schema={schema}
+                  cardProperties={cardProperties}
+                  onOpen={openPeek}
+                />
               ))}
             </div>
           );
         })}
       </div>
     </div>
+  );
+}
+
+interface GalleryCardProps {
+  obj: SpaceObject;
+  schema: ObjectTypeSchema;
+  cardProperties: PropertySchema[];
+  onOpen: (objectId: string) => void;
+}
+
+function GalleryCard({ obj, schema, cardProperties, onOpen }: GalleryCardProps) {
+  const { t } = useI18n();
+
+  // A usable cover image (uploaded image-field value, or a non-gradient
+  // coverImage) turns the card into a "book": the full portrait cover sits
+  // as a complete book to the right of the title instead of a cropped
+  // banner across the top. Cards without one keep the classic banner layout.
+  const coverProp = schema.properties.find((p) => p.type === 'image');
+  const coverPropValue = coverProp ? obj.properties[coverProp.id] : undefined;
+  const coverSrc =
+    typeof coverPropValue === 'string' && coverPropValue
+      ? coverPropValue
+      : obj.coverImage && !obj.coverImage.startsWith('linear-gradient')
+        ? obj.coverImage
+        : undefined;
+  const resolvedCoverUrl = useResolvedImageUrl(coverSrc ?? '');
+  const isBookLayout = Boolean(coverSrc);
+  const displayedProperties =
+    isBookLayout && coverProp
+      ? cardProperties.filter((p) => p.id !== coverProp.id)
+      : cardProperties;
+
+  const titleBlock = (
+    <div className="mb-2 flex items-start gap-2">
+      <div className="mt-0.5 shrink-0">
+        <ObjectIcon icon={obj.icon ?? schema.icon} color={schema.color} size={16} />
+      </div>
+      <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[#1C1B18] group-hover:text-amber-800 dark:text-[#F2F0EB] dark:group-hover:text-amber-300">
+        {obj.title || t('common.untitled')}
+      </h3>
+    </div>
+  );
+
+  const propertiesBlock =
+    displayedProperties.length > 0 ? (
+      <div
+        className={`mt-auto overflow-hidden pt-1 ${isBookLayout ? 'space-y-2' : 'space-y-1.5'}`}
+      >
+        {displayedProperties.slice(0, 4).map((prop) => {
+          const val = obj.properties[prop.id];
+          if (val === undefined || val === null || (Array.isArray(val) && val.length === 0)) {
+            return null;
+          }
+          // Book layout: the cover rail narrows the text column, so stack
+          // label over value and let the value use the full column width
+          // instead of truncating names like the author against the rail.
+          return isBookLayout ? (
+            <div key={prop.id} className="flex flex-col gap-0.5">
+              <span className="text-[10px] font-medium tracking-wide text-[#8C877C] uppercase dark:text-[#9E998E]">
+                {prop.name}
+              </span>
+              <div className="w-full min-w-0">
+                <PropertyRenderer
+                  typeId={schema.id}
+                  property={prop}
+                  value={val}
+                  mode="cell"
+                  readOnly
+                  onChange={() => {}}
+                />
+              </div>
+            </div>
+          ) : (
+            <div key={prop.id} className="flex items-center justify-between gap-2 text-xs">
+              <span className="shrink-0 text-[11px] text-[#8C877C] dark:text-[#9E998E]">
+                {prop.name}
+              </span>
+              <div className="min-w-0 truncate">
+                <PropertyRenderer
+                  typeId={schema.id}
+                  property={prop}
+                  value={val}
+                  mode="cell"
+                  readOnly
+                  onChange={() => {}}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    ) : (
+      <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-[#6E6A61] dark:text-[#A39E93]">
+        {stripMarkdown(obj.plainBody) || t('gallery.noNotesYet')}
+      </p>
+    );
+
+  const articleClassName = `group flex ${coverProp ? 'mx-auto h-[272px] w-full max-w-[880px]' : 'h-[252px]'} cursor-pointer overflow-hidden rounded-xl border border-[#E7E5E0] bg-white shadow-2xs transition hover:-translate-y-0.5 hover:border-[#C9C3B8] hover:shadow-md dark:border-[#312F2A] dark:bg-[#23221E] dark:hover:border-[#4D4A42]`;
+
+  if (isBookLayout) {
+    return (
+      <article onClick={() => onOpen(obj.id)} className={articleClassName}>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3.5">
+          {titleBlock}
+          {propertiesBlock}
+        </div>
+
+        {/* Complete book cover, to the right of the title */}
+        <div className="flex w-[clamp(120px,30%,160px)] shrink-0 items-center justify-center border-l border-[#EFECE6] bg-[#FAF9F7] dark:border-[#2A2824] dark:bg-[#201E1A]">
+          <div className="relative aspect-[2/3] w-[84%] max-w-[132px] shrink-0 overflow-hidden rounded-l-[3px] rounded-r-md shadow-[0_3px_10px_rgba(0,0,0,0.18)] ring-1 ring-black/10 dark:ring-white/10">
+            {resolvedCoverUrl ? (
+              <img
+                src={resolvedCoverUrl}
+                alt={obj.title || ''}
+                draggable={false}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div
+                className="flex h-full w-full items-center justify-center"
+                style={{ backgroundColor: `${schema.color}26` }}
+              >
+                <ObjectIcon icon={schema.icon} color={schema.color} size={26} />
+              </div>
+            )}
+            {/* Spine highlight */}
+            <span className="pointer-events-none absolute inset-y-0 left-0 w-[7px] bg-gradient-to-r from-black/30 via-white/15 to-transparent" />
+          </div>
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article onClick={() => onOpen(obj.id)} className={`${articleClassName} flex-col`}>
+      {/* Cover image / accent banner */}
+      {obj.coverImage ? (
+        obj.coverImage.startsWith('linear-gradient') ? (
+          <div
+            className="h-24 w-full shrink-0 border-b border-[#EFECE6] dark:border-[#2A2824]"
+            style={{ background: obj.coverImage }}
+          />
+        ) : (
+          <img
+            src={obj.coverImage}
+            alt=""
+            className="h-24 w-full shrink-0 border-b border-[#EFECE6] object-cover dark:border-[#2A2824]"
+          />
+        )
+      ) : (
+        <div className="h-2 w-full shrink-0" style={{ backgroundColor: `${schema.color}35` }} />
+      )}
+
+      <div className="flex min-h-0 flex-1 flex-col p-3.5">
+        {titleBlock}
+        {propertiesBlock}
+      </div>
+    </article>
   );
 }

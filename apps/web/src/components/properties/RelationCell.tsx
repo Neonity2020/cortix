@@ -150,13 +150,13 @@ export function RelationCell({
                 }
               }}
               className={cn(
-                'inline-flex items-center gap-1 rounded-md border border-[#E7E5E0] bg-[#FAF9F7] px-1.5 py-0.5 text-[11px] font-medium text-[#1C1B18] dark:border-[#312F2A] dark:bg-[#21201C] dark:text-[#F2F0EB]',
+                'inline-flex max-w-full min-w-0 items-center gap-1 rounded-md border border-[#E7E5E0] bg-[#FAF9F7] px-1.5 py-0.5 text-[11px] font-medium text-[#1C1B18] dark:border-[#312F2A] dark:bg-[#21201C] dark:text-[#F2F0EB]',
                 interactive && 'cursor-pointer hover:border-[#C9C3B8] hover:bg-[#F2EFE9] dark:hover:border-[#4D4A42] dark:hover:bg-[#2C2A25]',
               )}
               title={label}
             >
               <ObjectIcon icon={icon} color={targetType?.color} size={12} />
-              <span className="max-w-[140px] truncate">{label}</span>
+              <span className="min-w-0 max-w-[140px] truncate">{label}</span>
               {interactive && !readOnly && (
                 <button
                   type="button"

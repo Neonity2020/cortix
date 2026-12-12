@@ -17,7 +17,7 @@ import type { PropertyEditorProps } from './TextCell';
  * into a displayable URL, re-resolving whenever attachment storage changes
  * (e.g. the user connects a custom folder or grants permission).
  */
-function useResolvedImageUrl(src: string): string | null {
+export function useResolvedImageUrl(src: string): string | null {
   const [url, setUrl] = useState<string | null>(null);
   const [storageVersion, setStorageVersion] = useState(() => getAttachmentStorageVersion());
 

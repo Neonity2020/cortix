@@ -119,14 +119,14 @@ export function SelectCell({
             <span
               key={opt.id}
               className={cn(
-                'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-tight',
+                'inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-tight',
                 style.pillBg,
                 style.pillText,
                 style.pillBorder,
               )}
             >
-              <span className={cn('h-1.5 w-1.5 rounded-full', style.dot)} />
-              <span className="max-w-[130px] truncate">{opt.label}</span>
+              <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', style.dot)} />
+              <span className="min-w-0 max-w-[130px] truncate">{opt.label}</span>
               {interactiveRemove && isMulti && (
                 <span
                   role="button"
