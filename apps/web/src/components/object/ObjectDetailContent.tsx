@@ -357,7 +357,7 @@ export function ObjectDetailContent({
                 <Popover.Content
                   align="start"
                   sideOffset={6}
-                  className="z-[60] w-64 max-w-[calc(100vw-1rem)] rounded-xl border border-[#E7E5E0] bg-white p-2.5 shadow-xl dark:border-[#312F2A] dark:bg-[#23221E]"
+                  className="z-[60] max-h-72 w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-[#E7E5E0] bg-white p-2.5 shadow-xl dark:border-[#312F2A] dark:bg-[#23221E]"
                 >
                   <div className="flex flex-wrap gap-1">
                     {EMOJI_PRESETS.map((em) => (
@@ -370,10 +370,11 @@ export function ObjectDetailContent({
                         {em}
                       </button>
                     ))}
-                    {ICON_NAMES.slice(0, 12).map((name) => (
+                    {ICON_NAMES.map((name) => (
                       <button
                         key={name}
                         type="button"
+                        title={name}
                         onClick={() => void handleIconChange(name)}
                         className="flex h-7 w-7 items-center justify-center rounded hover:bg-[#F2EFE9] dark:hover:bg-[#2E2C27]"
                       >

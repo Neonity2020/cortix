@@ -303,7 +303,7 @@ export function ObjectTypeModal() {
                       {em}
                     </button>
                   ))}
-                  {ICON_NAMES.slice(0, 16).map((iconName) => (
+                  {ICON_NAMES.map((iconName) => (
                     <button
                       key={iconName}
                       type="button"
