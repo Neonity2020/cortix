@@ -169,8 +169,12 @@ async function createMainWindow(): Promise<BrowserWindow> {
 
   const appOrigin = desktopServer.url;
 
-  // Open external links in default system browser
+  // Allow opening local attachments (e.g. PDFs) in a viewer window;
+  // open external links in default system browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith(`${appOrigin}/attachments/`) || url.startsWith(`blob:${appOrigin}/`)) {
+      return { action: 'allow' };
+    }
     if (/^https?:\/\//i.test(url) && !url.startsWith(appOrigin)) {
       void shell.openExternal(url);
     }

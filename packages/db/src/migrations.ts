@@ -146,6 +146,14 @@ export const BOOK_COVER_PROPERTY: PropertySchema = {
   config: {},
 };
 
+export const BOOK_PDF_PROPERTY: PropertySchema = {
+  id: 'prop_book_pdf',
+  name: 'PDF',
+  type: 'pdf',
+  isVisibleInCard: true,
+  config: {},
+};
+
 /**
  * Pure helper: prepends the built-in Book Cover property when missing.
  * Returns the original array unchanged when the property already exists.
@@ -156,14 +164,34 @@ export function withBookCoverProperty(properties: PropertySchema[]): PropertySch
 }
 
 /**
- * Idempotently ensures the built-in Book `Cover` image property exists on
- * both newly seeded workspaces and existing upgraded databases (mirrors
- * ensureDailyNoteSystemType above).
+ * Pure helper: inserts the built-in Book PDF property right after `Cover`
+ * (or prepends it if `Cover` is absent) when missing.
+ * Returns the original array unchanged when the property already exists.
  */
-async function ensureBookCoverProperty(): Promise<void> {
+export function withBookPdfProperty(properties: PropertySchema[]): PropertySchema[] {
+  if (properties.some((p) => p.id === BOOK_PDF_PROPERTY.id)) return properties;
+  const coverIdx = properties.findIndex((p) => p.id === BOOK_COVER_PROPERTY.id);
+  if (coverIdx === -1) {
+    return [BOOK_PDF_PROPERTY, ...properties];
+  }
+  return [
+    ...properties.slice(0, coverIdx + 1),
+    BOOK_PDF_PROPERTY,
+    ...properties.slice(coverIdx + 1),
+  ];
+}
+
+/**
+ * Shared helper to idempotently apply a pure property migration on a built-in
+ * object type's `properties_json`.
+ */
+async function ensureObjectTypeProperties(
+  typeId: string,
+  transform: (properties: PropertySchema[]) => PropertySchema[],
+): Promise<void> {
   const rows = await dbClient.query<{ properties_json: string }>(
     'SELECT properties_json FROM object_types WHERE id = ?',
-    ['type_book'],
+    [typeId],
   );
   if (rows.length === 0) return;
 
@@ -176,14 +204,31 @@ async function ensureBookCoverProperty(): Promise<void> {
     return;
   }
 
-  const next = withBookCoverProperty(properties);
+  const next = transform(properties);
   if (next === properties) return;
 
   await dbClient.exec('UPDATE object_types SET properties_json = ?, updated_at = ? WHERE id = ?', [
     JSON.stringify(next),
     Date.now(),
-    'type_book',
+    typeId,
   ]);
+}
+
+/**
+ * Idempotently ensures the built-in Book `Cover` image property exists on
+ * both newly seeded workspaces and existing upgraded databases (mirrors
+ * ensureDailyNoteSystemType above).
+ */
+async function ensureBookCoverProperty(): Promise<void> {
+  await ensureObjectTypeProperties('type_book', withBookCoverProperty);
+}
+
+/**
+ * Idempotently ensures the built-in Book `PDF` attachment property exists on
+ * both newly seeded workspaces and existing upgraded databases.
+ */
+async function ensureBookPdfProperty(): Promise<void> {
+  await ensureObjectTypeProperties('type_book', withBookPdfProperty);
 }
 
 async function seedTodayWelcomeDailyNote(): Promise<void> {
@@ -241,10 +286,12 @@ export async function runMigrationsAndSeed(): Promise<{ backend: PersistenceBack
     await seedInitialData();
     await ensureDailyNoteSystemType();
     await ensureBookCoverProperty();
+    await ensureBookPdfProperty();
     await seedTodayWelcomeDailyNote();
   } else {
     await ensureDailyNoteSystemType();
     await ensureBookCoverProperty();
+    await ensureBookPdfProperty();
   }
 
   return { backend };
@@ -400,6 +447,13 @@ async function seedInitialData(): Promise<void> {
         id: 'prop_book_cover',
         name: 'Cover',
         type: 'image',
+        isVisibleInCard: true,
+        config: {},
+      },
+      {
+        id: 'prop_book_pdf',
+        name: 'PDF',
+        type: 'pdf',
         isVisibleInCard: true,
         config: {},
       },

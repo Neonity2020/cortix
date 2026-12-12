@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Calendar,
   CheckSquare,
+  FileText,
   Globe,
   Hash,
   Image as ImageIcon,
@@ -37,6 +38,11 @@ export const PROPERTY_TYPE_META: Record<
   text: { label: 'Text', description: 'Single-line text', icon: Type },
   url: { label: 'URL', description: 'Website hyperlink', icon: Globe },
   image: { label: 'Image', description: 'Uploaded image (e.g. a book cover)', icon: ImageIcon },
+  pdf: {
+    label: 'PDF',
+    description: 'Uploaded PDF attachment (e.g. a book or paper)',
+    icon: FileText,
+  },
   number: { label: 'Number', description: 'Integer, decimal, or currency', icon: Hash },
   date: { label: 'Date', description: 'Calendar date or timestamp', icon: Calendar },
   checkbox: { label: 'Checkbox', description: 'True / false toggle', icon: CheckSquare },
@@ -63,6 +69,8 @@ function defaultConfigForType(
     case 'url':
       return { placeholder: 'https://...' };
     case 'image':
+      return {};
+    case 'pdf':
       return {};
     case 'number':
       return { format: 'decimal', precision: 1 };
@@ -178,7 +186,7 @@ export function PropertyConfigForm({
       };
     } else if (propType === 'date') {
       config = { includeTime };
-    } else if (propType === 'checkbox' || propType === 'image') {
+    } else if (propType === 'checkbox' || propType === 'image' || propType === 'pdf') {
       config = {};
     } else if (propType === 'select' || propType === 'multi_select') {
       config = { options };

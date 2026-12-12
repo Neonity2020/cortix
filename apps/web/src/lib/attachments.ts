@@ -585,6 +585,36 @@ export async function saveAttachmentFile(
 }
 
 /**
+ * Saves an attachment restricted to a single {@link AttachmentKind} (`'image'`
+ * or `'pdf'`), mapping generic errors to kind-specific error codes.
+ */
+async function saveTypedAttachment(
+  file: File | Blob,
+  expectedKind: 'image' | 'pdf',
+  errorCodes: { empty: string; tooLarge: string; unsupported: string },
+  options?: { name?: string },
+): Promise<SavedAttachment> {
+  const originalName =
+    options?.name ?? (file instanceof File && file.name ? file.name : undefined);
+  const actualKind = attachmentKindForFile(originalName ?? '', file.type ?? '');
+  if (actualKind !== null && actualKind !== expectedKind) {
+    throw new Error(errorCodes.unsupported);
+  }
+  try {
+    return await saveAttachmentFile(file, options);
+  } catch (err) {
+    if (err instanceof Error) {
+      if (err.message === 'EMPTY_FILE') throw new Error(errorCodes.empty);
+      if (err.message === 'FILE_TOO_LARGE') throw new Error(errorCodes.tooLarge);
+      if (err.message === 'UNSUPPORTED_ATTACHMENT_TYPE') {
+        throw new Error(errorCodes.unsupported);
+      }
+    }
+    throw err;
+  }
+}
+
+/**
  * Image-only variant of {@link saveAttachmentFile} kept for image fields
  * (e.g. covers): rejects PDFs and maps generic error codes back to the
  * legacy `EMPTY_IMAGE` / `IMAGE_TOO_LARGE` / `UNSUPPORTED_IMAGE_TYPE` codes.
@@ -593,23 +623,37 @@ export async function saveImageAttachment(
   file: File | Blob,
   options?: { name?: string },
 ): Promise<SavedAttachment> {
-  const originalName =
-    options?.name ?? (file instanceof File && file.name ? file.name : undefined);
-  if (attachmentKindForFile(originalName ?? '', file.type ?? '') === 'pdf') {
-    throw new Error('UNSUPPORTED_IMAGE_TYPE');
-  }
-  try {
-    return await saveAttachmentFile(file, options);
-  } catch (err) {
-    if (err instanceof Error) {
-      if (err.message === 'EMPTY_FILE') throw new Error('EMPTY_IMAGE');
-      if (err.message === 'FILE_TOO_LARGE') throw new Error('IMAGE_TOO_LARGE');
-      if (err.message === 'UNSUPPORTED_ATTACHMENT_TYPE') {
-        throw new Error('UNSUPPORTED_IMAGE_TYPE');
-      }
-    }
-    throw err;
-  }
+  return saveTypedAttachment(
+    file,
+    'image',
+    {
+      empty: 'EMPTY_IMAGE',
+      tooLarge: 'IMAGE_TOO_LARGE',
+      unsupported: 'UNSUPPORTED_IMAGE_TYPE',
+    },
+    options,
+  );
+}
+
+/**
+ * PDF-only variant of {@link saveAttachmentFile} for PDF attachment fields
+ * (e.g. Book PDF): rejects non-PDFs and maps generic error codes to
+ * `EMPTY_PDF` / `PDF_TOO_LARGE` / `UNSUPPORTED_PDF_TYPE`.
+ */
+export async function savePdfAttachment(
+  file: File | Blob,
+  options?: { name?: string },
+): Promise<SavedAttachment> {
+  return saveTypedAttachment(
+    file,
+    'pdf',
+    {
+      empty: 'EMPTY_PDF',
+      tooLarge: 'PDF_TOO_LARGE',
+      unsupported: 'UNSUPPORTED_PDF_TYPE',
+    },
+    options,
+  );
 }
 
 /**
@@ -755,6 +799,13 @@ export function extractAttachmentFilesFromDataTransfer(dt: DataTransfer | null):
  */
 export function extractImageFilesFromDataTransfer(dt: DataTransfer | null): File[] {
   return extractAttachmentFiles(dt, (kind) => kind === 'image');
+}
+
+/**
+ * Extracts PDF files from a ClipboardEvent / DragEvent DataTransfer.
+ */
+export function extractPdfFilesFromDataTransfer(dt: DataTransfer | null): File[] {
+  return extractAttachmentFiles(dt, (kind) => kind === 'pdf');
 }
 
 /**

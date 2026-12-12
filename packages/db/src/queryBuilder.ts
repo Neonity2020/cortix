@@ -61,6 +61,7 @@ function buildFilterClause(
     case 'text':
     case 'url':
     case 'image':
+    case 'pdf':
       return buildTextClause(extractExpr, operator, value, params);
     case 'number':
       return buildNumericClause(extractExpr, operator, value, params);
@@ -315,6 +316,7 @@ function buildSortExpr(rule: SortRule, schema: ObjectTypeSchema): string | null 
     case 'text':
     case 'url':
     case 'image':
+    case 'pdf':
       return `${emptyLast}, LOWER(CAST(${expr} AS TEXT)) ${dir}`;
     case 'date':
     case 'select':
@@ -385,6 +387,7 @@ export function getOperatorsForPropertyType(
         { value: 'is_not_empty', label: 'Is not empty' },
       ];
     case 'image':
+    case 'pdf':
       return [
         { value: 'is_empty', label: 'Is empty' },
         { value: 'is_not_empty', label: 'Is not empty' },

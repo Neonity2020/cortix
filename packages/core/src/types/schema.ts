@@ -10,6 +10,7 @@ export type PropertyType =
   | 'text'
   | 'url'
   | 'image'
+  | 'pdf'
   | 'number'
   | 'date'
   | 'checkbox'
@@ -39,6 +40,9 @@ export interface PropertyConfigMap {
   // Image value is a string: an `attachments/<filename>` relative link
   // (uploaded file) or an external http(s) image URL.
   image: Record<string, never>;
+  // PDF value is a string: an `attachments/<filename>.pdf` relative link
+  // (uploaded file) or an external http(s) URL.
+  pdf: Record<string, never>;
   number: { format?: 'integer' | 'decimal' | 'currency'; precision?: number };
   date: { includeTime?: boolean };
   checkbox: Record<string, never>;

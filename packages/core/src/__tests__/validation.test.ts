@@ -200,4 +200,52 @@ describe('coercePropertyValue', () => {
     expect(coercePropertyValue('hello world', textProp, imageProp)).toBeNull();
     expect(coercePropertyValue(42, textProp, imageProp)).toBeNull();
   });
+
+  it('validates and coerces pdf properties as .pdf attachment links or http(s) URLs', () => {
+    const imageProp: PropertySchema<'image'> = {
+      id: 'p_img',
+      name: 'Cover',
+      type: 'image',
+      config: {},
+    };
+    const pdfProp: PropertySchema<'pdf'> = {
+      id: 'p_pdf',
+      name: 'PDF',
+      type: 'pdf',
+      config: {},
+    };
+
+    expect(validatePropertyValue('attachments/20261212-book-abc12345.pdf', pdfProp)).toEqual({
+      success: true,
+      value: 'attachments/20261212-book-abc12345.pdf',
+    });
+    expect(validatePropertyValue('./attachments/book.PDF', pdfProp)).toEqual({
+      success: true,
+      value: 'attachments/book.PDF',
+    });
+    expect(validatePropertyValue('https://example.com/book.pdf', pdfProp)).toEqual({
+      success: true,
+      value: 'https://example.com/book.pdf',
+    });
+    expect(validatePropertyValue('', pdfProp)).toEqual({ success: true, value: null });
+    expect(validatePropertyValue('   ', pdfProp)).toEqual({ success: true, value: null });
+
+    expect(validatePropertyValue('attachments/cover.png', pdfProp).success).toBe(false);
+    expect(validatePropertyValue('attachments/../secret.pdf', pdfProp).success).toBe(false);
+    expect(
+      validatePropertyValue('data:application/pdf;base64,JVBERi0xLjQ=', pdfProp).success,
+    ).toBe(false);
+    expect(validatePropertyValue('javascript:alert(1)', pdfProp).success).toBe(false);
+    expect(validatePropertyValue(42 as unknown as string, pdfProp).success).toBe(false);
+
+    expect(coercePropertyValue('attachments/book.pdf', textProp, pdfProp)).toBe(
+      'attachments/book.pdf',
+    );
+    expect(coercePropertyValue('attachments/cover.png', imageProp, pdfProp)).toBeNull();
+    expect(coercePropertyValue('example.com/book.pdf', textProp, pdfProp)).toBe(
+      'https://example.com/book.pdf',
+    );
+    expect(coercePropertyValue('javascript:alert(1)', textProp, pdfProp)).toBeNull();
+    expect(coercePropertyValue(42, textProp, pdfProp)).toBeNull();
+  });
 });

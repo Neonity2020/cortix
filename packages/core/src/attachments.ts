@@ -173,7 +173,7 @@ export function buildAttachmentFilename(options: {
     .toLowerCase()
     .slice(0, 32);
 
-  const stem = rawStem || 'image';
+  const stem = rawStem || (ext === 'pdf' ? 'document' : 'image');
   const shortId =
     options.id
       .replace(/[^a-zA-Z0-9]/g, '')

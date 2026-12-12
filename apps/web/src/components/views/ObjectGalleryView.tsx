@@ -172,6 +172,15 @@ function GalleryCard({ obj, schema, cardProperties, onOpen }: GalleryCardProps) 
     isBookLayout && coverProp
       ? cardProperties.filter((p) => p.id !== coverProp.id)
       : cardProperties;
+  const nonEmptyProperties = displayedProperties.filter((prop) => {
+    const val = obj.properties[prop.id];
+    return (
+      val !== undefined &&
+      val !== null &&
+      val !== '' &&
+      (!Array.isArray(val) || val.length > 0)
+    );
+  });
 
   const titleBlock = (
     <div className="mb-2 flex items-start gap-2">
@@ -189,11 +198,8 @@ function GalleryCard({ obj, schema, cardProperties, onOpen }: GalleryCardProps) 
       <div
         className={`mt-auto overflow-hidden pt-1 ${isBookLayout ? 'space-y-2' : 'space-y-1.5'}`}
       >
-        {displayedProperties.slice(0, 4).map((prop) => {
+        {nonEmptyProperties.slice(0, 4).map((prop) => {
           const val = obj.properties[prop.id];
-          if (val === undefined || val === null || (Array.isArray(val) && val.length === 0)) {
-            return null;
-          }
           // Book layout: the cover rail narrows the text column, so stack
           // label over value and let the value use the full column width
           // instead of truncating names like the author against the rail.

@@ -85,6 +85,15 @@ describe('attachments helpers', () => {
         now: fixedDate,
       }),
     ).toBe('20260417-090542-my-paper-1234efgh.pdf');
+
+    expect(
+      buildAttachmentFilename({
+        originalName: '电子书.pdf',
+        mimeType: 'application/pdf',
+        id: '01JQABCD8888YYYY',
+        now: fixedDate,
+      }),
+    ).toBe('20260417-090542-document-8888yyyy.pdf');
   });
 
   it('detects and decodes base64 image data URIs into raw bytes', () => {

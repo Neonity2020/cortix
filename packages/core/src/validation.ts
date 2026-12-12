@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { normalizeAttachmentPath } from './attachments';
+import { isPdfAttachmentFilename, normalizeAttachmentPath } from './attachments';
 import { normalizeUrl } from './utils';
 import type {
   PropertySchema,
@@ -29,6 +29,7 @@ export const propertyTypeSchema = z.enum([
   'text',
   'url',
   'image',
+  'pdf',
   'number',
   'date',
   'checkbox',
@@ -96,6 +97,24 @@ export function validatePropertyValue(
       const normalizedUrl = normalizeUrl(trimmed);
       if (!normalizedUrl) {
         return { success: false, error: 'Expected an attachment link or http(s) image URL' };
+      }
+      return { success: true, value: normalizedUrl };
+    }
+    case 'pdf': {
+      const parsed = z.string().safeParse(value);
+      if (!parsed.success) return { success: false, error: 'Expected PDF string' };
+      const trimmed = parsed.data.trim();
+      if (trimmed === '') return { success: true, value: null };
+      const attachmentPath = normalizeAttachmentPath(trimmed);
+      if (attachmentPath) {
+        if (!isPdfAttachmentFilename(attachmentPath)) {
+          return { success: false, error: 'Expected a PDF attachment link or http(s) URL' };
+        }
+        return { success: true, value: attachmentPath };
+      }
+      const normalizedUrl = normalizeUrl(trimmed);
+      if (!normalizedUrl) {
+        return { success: false, error: 'Expected a PDF attachment link or http(s) URL' };
       }
       return { success: true, value: normalizedUrl };
     }
@@ -178,6 +197,16 @@ export function coercePropertyValue(
       const trimmed = value.trim();
       if (!trimmed) return null;
       return normalizeAttachmentPath(trimmed) ?? normalizeUrl(trimmed);
+    }
+    case 'pdf': {
+      if (typeof value !== 'string') return null;
+      const trimmed = value.trim();
+      if (!trimmed) return null;
+      const attachmentPath = normalizeAttachmentPath(trimmed);
+      if (attachmentPath) {
+        return isPdfAttachmentFilename(attachmentPath) ? attachmentPath : null;
+      }
+      return normalizeUrl(trimmed);
     }
     case 'number': {
       if (typeof value === 'number' && Number.isFinite(value)) return value;

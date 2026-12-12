@@ -8,6 +8,7 @@ import { CheckboxCell } from './CheckboxCell';
 import { DateCell } from './DateCell';
 import { ImageCell } from './ImageCell';
 import { NumberCell } from './NumberCell';
+import { PdfCell } from './PdfCell';
 import { RelationCell } from './RelationCell';
 import { SelectCell } from './SelectCell';
 import { TextCell } from './TextCell';
@@ -57,6 +58,16 @@ export function PropertyRenderer({
       return (
         <ImageCell
           property={property as PropertySchema<'image'>}
+          value={value}
+          mode={mode}
+          readOnly={readOnly}
+          onChange={onChange}
+        />
+      );
+    case 'pdf':
+      return (
+        <PdfCell
+          property={property as PropertySchema<'pdf'>}
           value={value}
           mode={mode}
           readOnly={readOnly}

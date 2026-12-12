@@ -49,6 +49,7 @@ function formatPropertyForContext(
     case 'text':
     case 'url':
     case 'image':
+    case 'pdf':
       return typeof raw === 'string' && raw.trim() ? raw.trim() : null;
     case 'number':
       return typeof raw === 'number'
