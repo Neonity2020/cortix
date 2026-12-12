@@ -20,6 +20,10 @@ export default defineConfig({
       '@': decodeURIComponent(new URL('./src', import.meta.url).pathname),
     },
   },
+  server: {
+    // `tailscale serve` proxies with the ts.net Host header — Vite 6 rejects unknown hosts by default.
+    allowedHosts: ['.ts.net'],
+  },
   worker: {
     format: 'es',
   },
