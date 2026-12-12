@@ -1,7 +1,11 @@
 import { dbClient, type SqlStatement } from '../client';
 import { buildObjectListQuery } from '../queryBuilder';
-import { generateId } from '@cortix/core';
-import { validatePropertyValue } from '@cortix/core';
+import {
+  buildOutboxDeleteStmt,
+  buildOutboxUpsertStmt,
+  notifyLocalMutation,
+} from '../syncClient';
+import { generateId, validatePropertyValue, type SyncSpaceObjectRow } from '@cortix/core';
 import type {
   BacklinkReference,
   ObjectId,
@@ -58,6 +62,22 @@ function rowToObject(row: SpaceObjectRow): SpaceObject {
     isArchived: row.is_archived === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  };
+}
+
+function objectToSyncRow(obj: SpaceObject): SyncSpaceObjectRow {
+  return {
+    id: obj.id,
+    space_id: obj.spaceId,
+    type_id: obj.typeId,
+    title: obj.title,
+    icon: obj.icon ?? null,
+    cover_image: obj.coverImage ?? null,
+    properties_json: JSON.stringify(obj.properties),
+    plain_body: obj.plainBody,
+    is_archived: obj.isArchived ? 1 : 0,
+    created_at: obj.createdAt,
+    updated_at: obj.updatedAt,
   };
 }
 
@@ -167,9 +187,11 @@ export const objectRepo = {
         ],
       },
       ...collectRelationStatements(obj.id, schema, obj.properties),
+      ...buildOutboxUpsertStmt('space_objects', obj.id, objectToSyncRow(obj), obj.updatedAt),
     ];
 
     await dbClient.transaction(statements);
+    notifyLocalMutation();
     return obj;
   },
 
@@ -199,18 +221,44 @@ export const objectRepo = {
         ],
       },
       ...collectRelationStatements(updated.id, schema, updated.properties),
+      ...buildOutboxUpsertStmt(
+        'space_objects',
+        updated.id,
+        objectToSyncRow(updated),
+        updated.updatedAt,
+      ),
     ];
 
     await dbClient.transaction(statements);
+    notifyLocalMutation();
     return updated;
   },
 
   async updateObjectTitle(objectId: ObjectId, title: string): Promise<number> {
+    const existing = await this.getObjectById(objectId);
     const updatedAt = Date.now();
-    await dbClient.exec(
-      'UPDATE space_objects SET title = ?, updated_at = ? WHERE id = ?',
-      [title, updatedAt, objectId],
-    );
+    if (!existing) {
+      await dbClient.exec(
+        'UPDATE space_objects SET title = ?, updated_at = ? WHERE id = ?',
+        [title, updatedAt, objectId],
+      );
+      return updatedAt;
+    }
+
+    const updated: SpaceObject = { ...existing, title, updatedAt };
+    await dbClient.transaction([
+      {
+        sql: 'UPDATE space_objects SET title = ?, updated_at = ? WHERE id = ?',
+        params: [title, updatedAt, objectId],
+      },
+      ...buildOutboxUpsertStmt(
+        'space_objects',
+        objectId,
+        objectToSyncRow(updated),
+        updatedAt,
+      ),
+    ]);
+    notifyLocalMutation();
     return updatedAt;
   },
 
@@ -268,23 +316,45 @@ export const objectRepo = {
       }
     }
 
-    await dbClient.transaction(statements);
-
-    return {
+    const updatedObj: SpaceObject = {
       ...existing,
       properties: nextProps,
       updatedAt,
     };
+
+    statements.push(
+      ...buildOutboxUpsertStmt(
+        'space_objects',
+        objectId,
+        objectToSyncRow(updatedObj),
+        updatedAt,
+      ),
+    );
+
+    await dbClient.transaction(statements);
+    notifyLocalMutation();
+
+    return updatedObj;
   },
 
   async deleteObject(objectId: ObjectId): Promise<void> {
+    const deletedAt = Date.now();
     // Also clean dangling target references inside any source object's properties_json
     const incomingRows = await dbClient.query<{
-      source_object_id: string;
       property_id: string;
+      id: string;
+      space_id: string;
+      type_id: string;
+      title: string;
+      icon: string | null;
+      cover_image: string | null;
       properties_json: string;
+      plain_body: string;
+      is_archived: number;
+      created_at: number;
+      updated_at: number;
     }>(
-      `SELECT r.source_object_id, r.property_id, o.properties_json
+      `SELECT r.property_id, o.*
        FROM object_relations r
        JOIN space_objects o ON o.id = r.source_object_id
        WHERE r.target_object_id = ?`,
@@ -292,10 +362,13 @@ export const objectRepo = {
     );
 
     const statements: SqlStatement[] = [];
-    const bySource = new Map<string, { props: Record<string, PropertyValue>; propIds: string[] }>();
+    const bySource = new Map<
+      string,
+      { row: SpaceObjectRow; props: Record<string, PropertyValue>; propIds: string[] }
+    >();
 
     for (const row of incomingRows) {
-      let entry = bySource.get(row.source_object_id);
+      let entry = bySource.get(row.id);
       if (!entry) {
         let props: Record<string, PropertyValue> = {};
         try {
@@ -303,8 +376,8 @@ export const objectRepo = {
         } catch {
           props = {};
         }
-        entry = { props, propIds: [] };
-        bySource.set(row.source_object_id, entry);
+        entry = { row, props, propIds: [] };
+        bySource.set(row.id, entry);
       }
       entry.propIds.push(row.property_id);
     }
@@ -321,18 +394,37 @@ export const objectRepo = {
           }
         }
       }
+      const nextPropsJson = JSON.stringify(entry.props);
+      const syncSourceRow: SyncSpaceObjectRow = {
+        id: entry.row.id,
+        space_id: entry.row.space_id,
+        type_id: entry.row.type_id,
+        title: entry.row.title,
+        icon: entry.row.icon ?? null,
+        cover_image: entry.row.cover_image ?? null,
+        properties_json: nextPropsJson,
+        plain_body: entry.row.plain_body,
+        is_archived: entry.row.is_archived,
+        created_at: entry.row.created_at,
+        updated_at: deletedAt,
+      };
       statements.push({
-        sql: 'UPDATE space_objects SET properties_json = ? WHERE id = ?',
-        params: [JSON.stringify(entry.props), sourceId],
+        sql: 'UPDATE space_objects SET properties_json = ?, updated_at = ? WHERE id = ?',
+        params: [nextPropsJson, deletedAt, sourceId],
       });
+      statements.push(
+        ...buildOutboxUpsertStmt('space_objects', sourceId, syncSourceRow, deletedAt),
+      );
     }
 
     statements.push({
       sql: 'DELETE FROM space_objects WHERE id = ?',
       params: [objectId],
     });
+    statements.push(...buildOutboxDeleteStmt('space_objects', objectId, deletedAt));
 
     await dbClient.transaction(statements);
+    notifyLocalMutation();
   },
 
   async getReferencedBy(

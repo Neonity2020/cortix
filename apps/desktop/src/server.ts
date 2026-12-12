@@ -4,6 +4,7 @@ import * as http from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createSyncHubHandler } from './syncHub.js';
 
 const DEFAULT_PORT = 45821;
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
@@ -410,6 +411,7 @@ export async function startCortixDesktopServer(
   const { dir: attachmentsDir, displayDir: attachmentsDisplayDir } =
     resolveAttachmentsDirectory();
   const piSessions = new Map<string, ManagedPiSession>();
+  const syncHandler = createSyncHubHandler();
 
   const getOrCreatePiSession = async (
     sessionId: string,
@@ -485,6 +487,12 @@ export async function startCortixDesktopServer(
     const method = (req.method ?? 'GET').toUpperCase();
 
     try {
+      // --- 0. Local-Hub Sync Routes ---
+      if (pathname.startsWith('/__cortix_sync/')) {
+        await syncHandler.middleware(req, res, () => {});
+        return;
+      }
+
       // --- 1. Attachments Bridge (images & PDFs) ---
       if (pathname === '/__cortix_attachments/status' && method === 'GET') {
         sendJson(res, 200, {
@@ -892,6 +900,7 @@ export async function startCortixDesktopServer(
         }
       }
       piSessions.clear();
+      syncHandler.close();
       await new Promise<void>((resolve) => {
         server.close(() => resolve());
       });

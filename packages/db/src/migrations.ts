@@ -1,6 +1,11 @@
 import { dbClient, type PersistenceBackend, type SqlStatement } from './client';
 import { SCHEMA_SQL } from './schemaSql';
 import {
+  buildOutboxUpsertStmt,
+  getLastPulledSeq,
+  notifyLocalMutation,
+} from './syncClient';
+import {
   DAILY_NOTE_DATE_PROP_ID,
   DAILY_NOTE_MOOD_PROP_ID,
   DAILY_NOTE_TAGS_PROP_ID,
@@ -16,13 +21,16 @@ import {
   dailyNoteIdForDate,
   formatLocalDateKey,
   generateId,
-} from '@cortix/core';
-import type {
-  ObjectTypeSchema,
-  PropertySchema,
-  PropertyValue,
-  SelectOption,
-  SpaceObject,
+  type ObjectTypeSchema,
+  type PropertySchema,
+  type PropertyValue,
+  type SelectOption,
+  type SpaceObject,
+  type SyncCollectionViewRow,
+  type SyncDeletedIdRow,
+  type SyncObjectTypeRow,
+  type SyncSnapshotPayload,
+  type SyncSpaceObjectRow,
 } from '@cortix/core';
 
 export const DEFAULT_SPACE_ID = 'space_default';
@@ -112,8 +120,8 @@ async function ensureDailyNoteSystemType(): Promise<void> {
       ],
     },
     {
-      sql: `INSERT OR IGNORE INTO collection_views (id, type_id, name, layout, config_json)
-        VALUES (?, ?, ?, ?, ?)`,
+      sql: `INSERT OR IGNORE INTO collection_views (id, type_id, name, layout, config_json, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)`,
       params: [
         'view_daily_note_all',
         DAILY_NOTE_TYPE_ID,
@@ -124,11 +132,12 @@ async function ensureDailyNoteSystemType(): Promise<void> {
           filterConjunction: 'and',
           sorts: [{ propertyId: DAILY_NOTE_DATE_PROP_ID, direction: 'desc' }],
         }),
+        now,
       ],
     },
     {
-      sql: `INSERT OR IGNORE INTO collection_views (id, type_id, name, layout, config_json)
-        VALUES (?, ?, ?, ?, ?)`,
+      sql: `INSERT OR IGNORE INTO collection_views (id, type_id, name, layout, config_json, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)`,
       params: [
         'view_daily_note_cards',
         DAILY_NOTE_TYPE_ID,
@@ -139,6 +148,7 @@ async function ensureDailyNoteSystemType(): Promise<void> {
           filterConjunction: 'and',
           sorts: [{ propertyId: DAILY_NOTE_DATE_PROP_ID, direction: 'desc' }],
         }),
+        now,
       ],
     },
   ];
@@ -339,14 +349,14 @@ async function ensureYouTubeObjectType(): Promise<void> {
       ],
     },
     {
-      sql: `INSERT OR IGNORE INTO collection_views (id, type_id, name, layout, config_json)
-        VALUES (?, ?, ?, ?, ?)`,
-      params: ['view_youtube_cards', YOUTUBE_TYPE_ID, 'Cards', 'gallery', defaultViewConfig],
+      sql: `INSERT OR IGNORE INTO collection_views (id, type_id, name, layout, config_json, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)`,
+      params: ['view_youtube_cards', YOUTUBE_TYPE_ID, 'Cards', 'gallery', defaultViewConfig, now],
     },
     {
-      sql: `INSERT OR IGNORE INTO collection_views (id, type_id, name, layout, config_json)
-        VALUES (?, ?, ?, ?, ?)`,
-      params: ['view_youtube_all', YOUTUBE_TYPE_ID, 'All', 'table', defaultViewConfig],
+      sql: `INSERT OR IGNORE INTO collection_views (id, type_id, name, layout, config_json, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)`,
+      params: ['view_youtube_all', YOUTUBE_TYPE_ID, 'All', 'table', defaultViewConfig, now],
     },
   ];
 
@@ -413,8 +423,21 @@ async function seedTodayWelcomeDailyNote(): Promise<void> {
   );
 }
 
+async function ensureCollectionViewsUpdatedAtColumn(): Promise<void> {
+  const cols = await dbClient.query<{ name: string }>('PRAGMA table_info(collection_views)');
+  if (!cols.some((c) => c.name === 'updated_at')) {
+    await dbClient.exec(
+      'ALTER TABLE collection_views ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0',
+    );
+  }
+  await dbClient.exec('UPDATE collection_views SET updated_at = ? WHERE updated_at = 0', [
+    Date.now(),
+  ]);
+}
+
 export async function runMigrationsAndSeed(): Promise<{ backend: PersistenceBackend }> {
   const { backend } = await dbClient.init(SCHEMA_SQL);
+  await ensureCollectionViewsUpdatedAtColumn();
 
   const countRows = await dbClient.query<CountRow>(
     'SELECT COUNT(*) AS cnt FROM object_types',
@@ -440,10 +463,15 @@ export async function runMigrationsAndSeed(): Promise<{ backend: PersistenceBack
 
 export async function resetWorkspaceData(): Promise<{ backend: PersistenceBackend }> {
   const { backend } = await dbClient.reset(SCHEMA_SQL);
+  await ensureCollectionViewsUpdatedAtColumn();
   await seedInitialData();
   await ensureDailyNoteSystemType();
   await ensureYouTubeObjectType();
   await seedTodayWelcomeDailyNote();
+  await dbClient.exec(
+    `INSERT INTO sync_state (key, value) VALUES ('lastPulledSeq', '0')
+     ON CONFLICT(key) DO UPDATE SET value = '0'`,
+  );
   return { backend };
 }
 
@@ -1185,21 +1213,22 @@ async function seedInitialData(): Promise<void> {
     });
     if (t.id === YOUTUBE_TYPE_ID) {
       statements.push({
-        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json) VALUES (?, ?, ?, ?, ?)',
-        params: ['view_youtube_cards', t.id, 'Cards', 'gallery', defaultViewConfig],
+        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        params: ['view_youtube_cards', t.id, 'Cards', 'gallery', defaultViewConfig, t.updatedAt],
       });
       statements.push({
-        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json) VALUES (?, ?, ?, ?, ?)',
-        params: ['view_youtube_all', t.id, 'All', 'table', defaultViewConfig],
+        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        params: ['view_youtube_all', t.id, 'All', 'table', defaultViewConfig, t.updatedAt],
       });
     } else {
+      const slug = t.id.replace(/^type_/, '');
       statements.push({
-        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json) VALUES (?, ?, ?, ?, ?)',
-        params: [generateId('view'), t.id, 'All', 'table', defaultViewConfig],
+        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        params: [`view_${slug}_all`, t.id, 'All', 'table', defaultViewConfig, t.updatedAt],
       });
       statements.push({
-        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json) VALUES (?, ?, ?, ?, ?)',
-        params: [generateId('view'), t.id, 'Cards', 'gallery', defaultViewConfig],
+        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        params: [`view_${slug}_cards`, t.id, 'Cards', 'gallery', defaultViewConfig, t.updatedAt],
       });
     }
   }
@@ -1367,32 +1396,302 @@ export async function seedMockObjects(
   return count;
 }
 
-export interface WorkspaceBackupSnapshot {
-  version: 1;
-  exportedAt: string;
+export interface WorkspaceBackupSnapshot extends SyncSnapshotPayload {
   backend: PersistenceBackend;
-  objectTypes: Record<string, unknown>[];
-  objects: Record<string, unknown>[];
-  relations: Record<string, unknown>[];
-  views: Record<string, unknown>[];
 }
 
 export async function exportWorkspaceSnapshot(): Promise<WorkspaceBackupSnapshot> {
-  const [{ backend }, objectTypes, objects, relations, views] = await Promise.all([
+  const [{ backend }, latestSeq, objectTypes, objects, views, deletedIds] = await Promise.all([
     dbClient.getBackendInfo(),
-    dbClient.query('SELECT * FROM object_types ORDER BY is_system ASC, created_at ASC'),
-    dbClient.query('SELECT * FROM space_objects ORDER BY created_at ASC'),
-    dbClient.query('SELECT * FROM object_relations'),
-    dbClient.query('SELECT * FROM collection_views'),
+    getLastPulledSeq(),
+    dbClient.query<SyncObjectTypeRow>(
+      'SELECT * FROM object_types ORDER BY is_system ASC, created_at ASC',
+    ),
+    dbClient.query<SyncSpaceObjectRow>('SELECT * FROM space_objects ORDER BY created_at ASC'),
+    dbClient.query<SyncCollectionViewRow>('SELECT * FROM collection_views'),
+    dbClient.query<SyncDeletedIdRow>('SELECT * FROM deleted_ids'),
   ]);
 
   return {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
+    latestSeq,
     backend,
     objectTypes,
     objects,
-    relations,
     views,
+    deletedIds,
   };
+}
+
+function normalizeImportedTypeRow(raw: Record<string, unknown>, now: number): SyncObjectTypeRow | null {
+  const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+  if (!id) return null;
+  const spaceId =
+    (typeof raw.space_id === 'string' ? raw.space_id : undefined) ??
+    (typeof raw.spaceId === 'string' ? raw.spaceId : undefined) ??
+    DEFAULT_SPACE_ID;
+  const name = typeof raw.name === 'string' && raw.name ? raw.name : 'Untitled Type';
+  const pluralName =
+    (typeof raw.plural_name === 'string' ? raw.plural_name : undefined) ??
+    (typeof raw.pluralName === 'string' ? raw.pluralName : undefined) ??
+    name;
+  const propertiesJson =
+    typeof raw.properties_json === 'string'
+      ? raw.properties_json
+      : JSON.stringify(Array.isArray(raw.properties) ? raw.properties : []);
+  const isSystemRaw = raw.is_system ?? raw.isSystem;
+  const createdAt = Number(raw.created_at ?? raw.createdAt ?? now);
+  const updatedAt = Number(raw.updated_at ?? raw.updatedAt ?? now);
+
+  return {
+    id,
+    space_id: spaceId,
+    name,
+    plural_name: pluralName,
+    icon: typeof raw.icon === 'string' && raw.icon ? raw.icon : 'Hexagon',
+    color: typeof raw.color === 'string' && raw.color ? raw.color : '#6B7280',
+    description: typeof raw.description === 'string' ? raw.description : null,
+    properties_json: propertiesJson,
+    is_system: isSystemRaw === true || isSystemRaw === 1 ? 1 : 0,
+    created_at: Number.isFinite(createdAt) ? createdAt : now,
+    updated_at: Number.isFinite(updatedAt) ? updatedAt : now,
+  };
+}
+
+function normalizeImportedObjectRow(
+  raw: Record<string, unknown>,
+  now: number,
+): SyncSpaceObjectRow | null {
+  const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+  const typeId =
+    (typeof raw.type_id === 'string' ? raw.type_id : undefined) ??
+    (typeof raw.typeId === 'string' ? raw.typeId : undefined) ??
+    '';
+  if (!id || !typeId) return null;
+
+  const spaceId =
+    (typeof raw.space_id === 'string' ? raw.space_id : undefined) ??
+    (typeof raw.spaceId === 'string' ? raw.spaceId : undefined) ??
+    DEFAULT_SPACE_ID;
+  const propertiesJson =
+    typeof raw.properties_json === 'string'
+      ? raw.properties_json
+      : JSON.stringify(
+          raw.properties && typeof raw.properties === 'object' ? raw.properties : {},
+        );
+  const plainBody =
+    (typeof raw.plain_body === 'string' ? raw.plain_body : undefined) ??
+    (typeof raw.plainBody === 'string' ? raw.plainBody : undefined) ??
+    '';
+  const coverImage =
+    (typeof raw.cover_image === 'string' ? raw.cover_image : undefined) ??
+    (typeof raw.coverImage === 'string' ? raw.coverImage : undefined) ??
+    null;
+  const isArchivedRaw = raw.is_archived ?? raw.isArchived;
+  const createdAt = Number(raw.created_at ?? raw.createdAt ?? now);
+  const updatedAt = Number(raw.updated_at ?? raw.updatedAt ?? now);
+
+  return {
+    id,
+    space_id: spaceId,
+    type_id: typeId,
+    title: typeof raw.title === 'string' ? raw.title : '',
+    icon: typeof raw.icon === 'string' ? raw.icon : null,
+    cover_image: coverImage,
+    properties_json: propertiesJson,
+    plain_body: plainBody,
+    is_archived: isArchivedRaw === true || isArchivedRaw === 1 ? 1 : 0,
+    created_at: Number.isFinite(createdAt) ? createdAt : now,
+    updated_at: Number.isFinite(updatedAt) ? updatedAt : now,
+  };
+}
+
+function normalizeImportedViewRow(
+  raw: Record<string, unknown>,
+  now: number,
+): SyncCollectionViewRow | null {
+  const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+  const typeId =
+    (typeof raw.type_id === 'string' ? raw.type_id : undefined) ??
+    (typeof raw.typeId === 'string' ? raw.typeId : undefined) ??
+    '';
+  if (!id || !typeId) return null;
+
+  const layout = raw.layout === 'gallery' ? 'gallery' : 'table';
+  const configJson =
+    typeof raw.config_json === 'string'
+      ? raw.config_json
+      : JSON.stringify({
+          filters: Array.isArray(raw.filters) ? raw.filters : [],
+          filterConjunction: raw.filterConjunction === 'or' ? 'or' : 'and',
+          sorts: Array.isArray(raw.sorts) ? raw.sorts : [],
+          columnState: Array.isArray(raw.columnState) ? raw.columnState : undefined,
+        });
+  const updatedAt = Number(raw.updated_at ?? raw.updatedAt ?? now);
+
+  return {
+    id,
+    type_id: typeId,
+    name: typeof raw.name === 'string' && raw.name ? raw.name : layout === 'gallery' ? 'Cards' : 'All',
+    layout,
+    config_json: configJson,
+    updated_at: Number.isFinite(updatedAt) && updatedAt > 0 ? updatedAt : now,
+  };
+}
+
+/**
+ * Imports a `version: 1` or `version: 2` workspace backup JSON snapshot,
+ * applying records in topological order, rebuilding `object_relations`, and
+ * enqueueing imported records into `sync_outbox`.
+ */
+export async function importWorkspaceSnapshot(
+  raw: unknown,
+): Promise<{ types: number; objects: number; views: number }> {
+  if (!raw || typeof raw !== 'object') {
+    throw new Error('INVALID_BACKUP_FORMAT');
+  }
+  const doc = raw as Record<string, unknown>;
+  const version = doc.version;
+  if (version !== 1 && version !== 2) {
+    throw new Error('UNSUPPORTED_BACKUP_VERSION');
+  }
+  if (!Array.isArray(doc.objectTypes) || !Array.isArray(doc.objects) || !Array.isArray(doc.views)) {
+    throw new Error('INVALID_BACKUP_FORMAT');
+  }
+
+  const now = Date.now();
+  const types: SyncObjectTypeRow[] = [];
+  for (const item of doc.objectTypes) {
+    if (item && typeof item === 'object') {
+      const normalized = normalizeImportedTypeRow(item as Record<string, unknown>, now);
+      if (normalized) types.push(normalized);
+    }
+  }
+  const objects: SyncSpaceObjectRow[] = [];
+  for (const item of doc.objects) {
+    if (item && typeof item === 'object') {
+      const normalized = normalizeImportedObjectRow(item as Record<string, unknown>, now);
+      if (normalized) objects.push(normalized);
+    }
+  }
+  const views: SyncCollectionViewRow[] = [];
+  for (const item of doc.views) {
+    if (item && typeof item === 'object') {
+      const normalized = normalizeImportedViewRow(item as Record<string, unknown>, now);
+      if (normalized) views.push(normalized);
+    }
+  }
+
+  const typesById = new Map<string, PropertySchema[]>();
+  const statements: SqlStatement[] = [];
+
+  for (const t of types) {
+    let props: PropertySchema[] = [];
+    try {
+      props = JSON.parse(t.properties_json) as PropertySchema[];
+    } catch {
+      props = [];
+    }
+    typesById.set(t.id, props);
+
+    statements.push({
+      sql: `INSERT INTO object_types
+              (id, space_id, name, plural_name, icon, color, description, properties_json, is_system, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              space_id = excluded.space_id, name = excluded.name, plural_name = excluded.plural_name,
+              icon = excluded.icon, color = excluded.color, description = excluded.description,
+              properties_json = excluded.properties_json, is_system = excluded.is_system, updated_at = excluded.updated_at`,
+      params: [
+        t.id,
+        t.space_id,
+        t.name,
+        t.plural_name,
+        t.icon,
+        t.color,
+        t.description ?? null,
+        t.properties_json,
+        t.is_system,
+        t.created_at,
+        t.updated_at,
+      ],
+    });
+    statements.push(...buildOutboxUpsertStmt('object_types', t.id, t, t.updated_at));
+  }
+
+  for (const o of objects) {
+    if (!typesById.has(o.type_id)) continue;
+    statements.push({
+      sql: `INSERT INTO space_objects
+              (id, space_id, type_id, title, icon, cover_image, properties_json, plain_body, is_archived, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              space_id = excluded.space_id, type_id = excluded.type_id, title = excluded.title,
+              icon = excluded.icon, cover_image = excluded.cover_image, properties_json = excluded.properties_json,
+              plain_body = excluded.plain_body, is_archived = excluded.is_archived, updated_at = excluded.updated_at`,
+      params: [
+        o.id,
+        o.space_id,
+        o.type_id,
+        o.title,
+        o.icon ?? null,
+        o.cover_image ?? null,
+        o.properties_json,
+        o.plain_body,
+        o.is_archived,
+        o.created_at,
+        o.updated_at,
+      ],
+    });
+    statements.push(...buildOutboxUpsertStmt('space_objects', o.id, o, o.updated_at));
+  }
+
+  for (const v of views) {
+    if (!typesById.has(v.type_id)) continue;
+    statements.push({
+      sql: `INSERT INTO collection_views (id, type_id, name, layout, config_json, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              type_id = excluded.type_id, name = excluded.name, layout = excluded.layout,
+              config_json = excluded.config_json, updated_at = excluded.updated_at`,
+      params: [v.id, v.type_id, v.name, v.layout, v.config_json, v.updated_at],
+    });
+    statements.push(...buildOutboxUpsertStmt('collection_views', v.id, v, v.updated_at));
+  }
+
+  for (const o of objects) {
+    const propsSchema = typesById.get(o.type_id);
+    if (!propsSchema) continue;
+    statements.push({
+      sql: 'DELETE FROM object_relations WHERE source_object_id = ?',
+      params: [o.id],
+    });
+    let props: Record<string, PropertyValue> = {};
+    try {
+      props = JSON.parse(o.properties_json) as Record<string, PropertyValue>;
+    } catch {
+      props = {};
+    }
+    for (const p of propsSchema) {
+      if (p.type !== 'relation') continue;
+      const rawTargets = props[p.id];
+      if (!Array.isArray(rawTargets)) continue;
+      for (const targetId of Array.from(new Set(rawTargets.filter(Boolean)))) {
+        statements.push({
+          sql: `INSERT OR IGNORE INTO object_relations (source_object_id, property_id, target_object_id)
+                SELECT ?, ?, ?
+                WHERE EXISTS (SELECT 1 FROM space_objects WHERE id = ?)`,
+          params: [o.id, p.id, targetId, targetId],
+        });
+      }
+    }
+  }
+
+  if (statements.length > 0) {
+    await dbClient.transaction(statements);
+    notifyLocalMutation();
+  }
+
+  return { types: types.length, objects: objects.length, views: views.length };
 }

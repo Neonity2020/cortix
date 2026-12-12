@@ -154,6 +154,9 @@ async function resetDb(schemaSql: string): Promise<{ backend: PersistenceBackend
   if (sqlite3 && db !== null) {
     await execSql('PRAGMA foreign_keys = OFF');
     await execSql(`
+      DROP TABLE IF EXISTS sync_outbox;
+      DROP TABLE IF EXISTS sync_record_meta;
+      DROP TABLE IF EXISTS deleted_ids;
       DROP TABLE IF EXISTS object_relations;
       DROP TABLE IF EXISTS collection_views;
       DROP TABLE IF EXISTS space_objects;

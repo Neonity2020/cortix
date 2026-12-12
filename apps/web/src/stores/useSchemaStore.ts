@@ -26,6 +26,7 @@ interface SchemaState {
   summariesById: Record<ObjectId, ObjectSummary>;
 
   bootstrap: () => Promise<void>;
+  reloadAll: () => Promise<void>;
   resetAllData: () => Promise<void>;
   refreshCounts: () => Promise<void>;
   refreshSummaries: () => Promise<void>;
@@ -100,6 +101,33 @@ export const useSchemaStore = create<SchemaState>((set, get) => ({
         initError: err instanceof Error ? err.message : String(err),
       });
     }
+  },
+
+  async reloadAll() {
+    const [types, counts, summaries] = await Promise.all([
+      typeRepo.listTypes(),
+      typeRepo.getObjectCountsByType(),
+      objectRepo.getAllSummaries(),
+    ]);
+
+    const typesById: Record<ObjectTypeId, ObjectTypeSchema> = {};
+    const orderedTypeIds: ObjectTypeId[] = [];
+    for (const t of types) {
+      typesById[t.id] = t;
+      orderedTypeIds.push(t.id);
+    }
+
+    const summariesById: Record<ObjectId, ObjectSummary> = {};
+    for (const s of summaries) {
+      summariesById[s.id] = s;
+    }
+
+    set({
+      typesById,
+      orderedTypeIds,
+      countsByTypeId: counts,
+      summariesById,
+    });
   },
 
   async resetAllData() {

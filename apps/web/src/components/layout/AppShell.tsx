@@ -4,6 +4,7 @@ import { useI18n } from '@/lib/i18n';
 import { useAiStore } from '@/stores/useAiStore';
 import { useSchemaStore } from '@/stores/useSchemaStore';
 import { useSettingsStore } from '@/stores/useSettingsStore';
+import { useSyncStore } from '@/stores/useSyncStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 
 const CollectionPage = lazy(() =>
@@ -119,6 +120,11 @@ export function AppShell() {
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  useEffect(() => {
+    if (!initialized) return;
+    return useSyncStore.getState().initSync();
+  }, [initialized]);
 
   useEffect(() => {
     if (!initialized) return;

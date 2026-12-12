@@ -1,6 +1,16 @@
 import { dbClient, type SqlStatement } from '../client';
-import { coercePropertyValue } from '@cortix/core';
-import { generateId } from '@cortix/core';
+import {
+  buildOutboxDeleteStmt,
+  buildOutboxUpsertStmt,
+  notifyLocalMutation,
+} from '../syncClient';
+import {
+  coercePropertyValue,
+  generateId,
+  type SyncCollectionViewRow,
+  type SyncObjectTypeRow,
+  type SyncSpaceObjectRow,
+} from '@cortix/core';
 import type {
   ObjectTypeId,
   ObjectTypeSchema,
@@ -30,7 +40,32 @@ interface CountRow {
 
 interface ObjectPropsRow {
   id: string;
+  space_id: string;
+  type_id: string;
+  title: string;
+  icon: string | null;
+  cover_image: string | null;
   properties_json: string;
+  plain_body: string;
+  is_archived: number;
+  created_at: number;
+  updated_at: number;
+}
+
+function typeToSyncRow(schema: ObjectTypeSchema): SyncObjectTypeRow {
+  return {
+    id: schema.id,
+    space_id: schema.spaceId,
+    name: schema.name,
+    plural_name: schema.pluralName,
+    icon: schema.icon,
+    color: schema.color,
+    description: schema.description ?? null,
+    properties_json: JSON.stringify(schema.properties),
+    is_system: schema.isSystem ? 1 : 0,
+    created_at: schema.createdAt,
+    updated_at: schema.updatedAt,
+  };
 }
 
 function rowToType(row: ObjectTypeRow): ObjectTypeSchema {
@@ -101,6 +136,23 @@ export const typeRepo = {
       sorts: [],
     });
 
+    const allViewRow: SyncCollectionViewRow = {
+      id: allViewId,
+      type_id: schema.id,
+      name: 'All',
+      layout: 'table',
+      config_json: defaultViewConfig,
+      updated_at: now,
+    };
+    const cardsViewRow: SyncCollectionViewRow = {
+      id: cardsViewId,
+      type_id: schema.id,
+      name: 'Cards',
+      layout: 'gallery',
+      config_json: defaultViewConfig,
+      updated_at: now,
+    };
+
     await dbClient.transaction([
       {
         sql: `INSERT INTO object_types
@@ -121,15 +173,19 @@ export const typeRepo = {
         ],
       },
       {
-        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json) VALUES (?, ?, ?, ?, ?)',
-        params: [allViewId, schema.id, 'All', 'table', defaultViewConfig],
+        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        params: [allViewId, schema.id, 'All', 'table', defaultViewConfig, now],
       },
       {
-        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json) VALUES (?, ?, ?, ?, ?)',
-        params: [cardsViewId, schema.id, 'Cards', 'gallery', defaultViewConfig],
+        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        params: [cardsViewId, schema.id, 'Cards', 'gallery', defaultViewConfig, now],
       },
+      ...buildOutboxUpsertStmt('object_types', schema.id, typeToSyncRow(schema), now),
+      ...buildOutboxUpsertStmt('collection_views', allViewId, allViewRow, now),
+      ...buildOutboxUpsertStmt('collection_views', cardsViewId, cardsViewRow, now),
     ]);
 
+    notifyLocalMutation();
     return schema;
   },
 
@@ -138,21 +194,30 @@ export const typeRepo = {
       ...schema,
       updatedAt: Date.now(),
     };
-    await dbClient.exec(
-      `UPDATE object_types
-       SET name = ?, plural_name = ?, icon = ?, color = ?, description = ?, properties_json = ?, updated_at = ?
-       WHERE id = ?`,
-      [
-        updated.name,
-        updated.pluralName,
-        updated.icon,
-        updated.color,
-        updated.description ?? null,
-        JSON.stringify(updated.properties),
-        updated.updatedAt,
+    await dbClient.transaction([
+      {
+        sql: `UPDATE object_types
+         SET name = ?, plural_name = ?, icon = ?, color = ?, description = ?, properties_json = ?, updated_at = ?
+         WHERE id = ?`,
+        params: [
+          updated.name,
+          updated.pluralName,
+          updated.icon,
+          updated.color,
+          updated.description ?? null,
+          JSON.stringify(updated.properties),
+          updated.updatedAt,
+          updated.id,
+        ],
+      },
+      ...buildOutboxUpsertStmt(
+        'object_types',
         updated.id,
-      ],
-    );
+        typeToSyncRow(updated),
+        updated.updatedAt,
+      ),
+    ]);
+    notifyLocalMutation();
     return updated;
   },
 
@@ -162,21 +227,40 @@ export const typeRepo = {
     if (existing.isSystem) {
       throw new Error('System object types cannot be deleted');
     }
-    await dbClient.exec('DELETE FROM object_types WHERE id = ?', [typeId]);
+
+    const deletedAt = Date.now();
+    const [childObjs, childViews] = await Promise.all([
+      dbClient.query<{ id: string }>('SELECT id FROM space_objects WHERE type_id = ?', [typeId]),
+      dbClient.query<{ id: string }>('SELECT id FROM collection_views WHERE type_id = ?', [typeId]),
+    ]);
+
+    const statements: SqlStatement[] = [];
+    for (const v of childViews) {
+      statements.push(...buildOutboxDeleteStmt('collection_views', v.id, deletedAt));
+    }
+    for (const o of childObjs) {
+      statements.push(...buildOutboxDeleteStmt('space_objects', o.id, deletedAt));
+    }
+    statements.push({ sql: 'DELETE FROM object_types WHERE id = ?', params: [typeId] });
+    statements.push(...buildOutboxDeleteStmt('object_types', typeId, deletedAt));
+
+    await dbClient.transaction(statements);
+    notifyLocalMutation();
   },
 
   async removePropertyFromType(
     schema: ObjectTypeSchema,
     propertyId: PropertyId,
   ): Promise<ObjectTypeSchema> {
+    const now = Date.now();
     const updated: ObjectTypeSchema = {
       ...schema,
       properties: schema.properties.filter((p) => p.id !== propertyId),
-      updatedAt: Date.now(),
+      updatedAt: now,
     };
 
     const rows = await dbClient.query<ObjectPropsRow>(
-      'SELECT id, properties_json FROM space_objects WHERE type_id = ?',
+      'SELECT * FROM space_objects WHERE type_id = ?',
       [schema.id],
     );
 
@@ -185,6 +269,7 @@ export const typeRepo = {
         sql: 'UPDATE object_types SET properties_json = ?, updated_at = ? WHERE id = ?',
         params: [JSON.stringify(updated.properties), updated.updatedAt, updated.id],
       },
+      ...buildOutboxUpsertStmt('object_types', updated.id, typeToSyncRow(updated), now),
       {
         sql: 'DELETE FROM object_relations WHERE property_id = ? AND source_object_id IN (SELECT id FROM space_objects WHERE type_id = ?)',
         params: [propertyId, schema.id],
@@ -200,14 +285,30 @@ export const typeRepo = {
       }
       if (propertyId in props) {
         delete props[propertyId];
+        const nextPropsJson = JSON.stringify(props);
+        const syncRow: SyncSpaceObjectRow = {
+          id: row.id,
+          space_id: row.space_id,
+          type_id: row.type_id,
+          title: row.title,
+          icon: row.icon ?? null,
+          cover_image: row.cover_image ?? null,
+          properties_json: nextPropsJson,
+          plain_body: row.plain_body,
+          is_archived: row.is_archived,
+          created_at: row.created_at,
+          updated_at: now,
+        };
         statements.push({
-          sql: 'UPDATE space_objects SET properties_json = ? WHERE id = ?',
-          params: [JSON.stringify(props), row.id],
+          sql: 'UPDATE space_objects SET properties_json = ?, updated_at = ? WHERE id = ?',
+          params: [nextPropsJson, now, row.id],
         });
+        statements.push(...buildOutboxUpsertStmt('space_objects', row.id, syncRow, now));
       }
     }
 
     await dbClient.transaction(statements);
+    notifyLocalMutation();
     return updated;
   },
 
@@ -216,14 +317,15 @@ export const typeRepo = {
     oldProp: PropertySchema,
     newProp: PropertySchema,
   ): Promise<ObjectTypeSchema> {
+    const now = Date.now();
     const updated: ObjectTypeSchema = {
       ...schema,
       properties: schema.properties.map((p) => (p.id === newProp.id ? newProp : p)),
-      updatedAt: Date.now(),
+      updatedAt: now,
     };
 
     const rows = await dbClient.query<ObjectPropsRow>(
-      'SELECT id, properties_json FROM space_objects WHERE type_id = ?',
+      'SELECT * FROM space_objects WHERE type_id = ?',
       [schema.id],
     );
 
@@ -232,6 +334,7 @@ export const typeRepo = {
         sql: 'UPDATE object_types SET properties_json = ?, updated_at = ? WHERE id = ?',
         params: [JSON.stringify(updated.properties), updated.updatedAt, updated.id],
       },
+      ...buildOutboxUpsertStmt('object_types', updated.id, typeToSyncRow(updated), now),
     ];
 
     const relationInvalidated =
@@ -261,14 +364,30 @@ export const typeRepo = {
         } else {
           props[newProp.id] = coerced;
         }
+        const nextPropsJson = JSON.stringify(props);
+        const syncRow: SyncSpaceObjectRow = {
+          id: row.id,
+          space_id: row.space_id,
+          type_id: row.type_id,
+          title: row.title,
+          icon: row.icon ?? null,
+          cover_image: row.cover_image ?? null,
+          properties_json: nextPropsJson,
+          plain_body: row.plain_body,
+          is_archived: row.is_archived,
+          created_at: row.created_at,
+          updated_at: now,
+        };
         statements.push({
-          sql: 'UPDATE space_objects SET properties_json = ? WHERE id = ?',
-          params: [JSON.stringify(props), row.id],
+          sql: 'UPDATE space_objects SET properties_json = ?, updated_at = ? WHERE id = ?',
+          params: [nextPropsJson, now, row.id],
         });
+        statements.push(...buildOutboxUpsertStmt('space_objects', row.id, syncRow, now));
       }
     }
 
     await dbClient.transaction(statements);
+    notifyLocalMutation();
     return updated;
   },
 };

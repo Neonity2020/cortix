@@ -50,6 +50,38 @@ CREATE TABLE IF NOT EXISTS collection_views (
   name TEXT NOT NULL,
   layout TEXT NOT NULL,
   config_json TEXT NOT NULL,
+  updated_at INTEGER NOT NULL DEFAULT 0,
   FOREIGN KEY (type_id) REFERENCES object_types(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS sync_outbox (
+  table_name TEXT NOT NULL,
+  record_id TEXT NOT NULL,
+  op TEXT NOT NULL,
+  payload TEXT,
+  updated_at INTEGER NOT NULL,
+  base_seq INTEGER NOT NULL,
+  PRIMARY KEY (table_name, record_id)
+);
+
+CREATE TABLE IF NOT EXISTS sync_record_meta (
+  table_name TEXT NOT NULL,
+  record_id TEXT NOT NULL,
+  server_seq INTEGER NOT NULL,
+  content_hash TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (table_name, record_id)
+);
+
+CREATE TABLE IF NOT EXISTS deleted_ids (
+  table_name TEXT NOT NULL,
+  record_id TEXT NOT NULL,
+  deleted_at INTEGER NOT NULL,
+  PRIMARY KEY (table_name, record_id)
+);
+
+CREATE TABLE IF NOT EXISTS sync_state (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
 );
 `;

@@ -27,6 +27,32 @@ declare module 'node:fs' {
   export function existsSync(path: string): boolean;
   export function realpathSync(path: string): string;
   export function readFileSync(path: string, encoding: 'utf-8'): string;
+  export function mkdirSync(path: string, options?: { recursive?: boolean }): string | undefined;
+  export function writeFileSync(
+    path: string,
+    data: string,
+    options?: { encoding?: string; mode?: number },
+  ): void;
+  export function chmodSync(path: string, mode: number): void;
+}
+
+declare module 'node:crypto' {
+  export function randomBytes(size: number): { toString(encoding: 'hex'): string };
+  export function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean;
+}
+
+declare module 'node:sqlite' {
+  export interface StatementSyncLike {
+    run(...params: unknown[]): { changes: number | bigint; lastInsertRowid: number | bigint };
+    get(...params: unknown[]): unknown;
+    all(...params: unknown[]): unknown[];
+  }
+  export class DatabaseSync {
+    constructor(location: string, options?: { timeout?: number });
+    exec(sql: string): void;
+    prepare(sql: string): StatementSyncLike;
+    close(): void;
+  }
 }
 
 declare module 'node:fs/promises' {

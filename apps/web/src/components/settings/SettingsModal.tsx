@@ -10,15 +10,17 @@ import {
   Monitor,
   Moon,
   Plus,
+  RefreshCw,
   RotateCcw,
   Settings,
   ShieldCheck,
   Sliders,
   Sun,
+  Upload,
   X,
   Zap,
 } from 'lucide-react';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   SIDEBAR_DEFAULT_WIDTH,
   SIDEBAR_MAX_WIDTH,
@@ -43,20 +45,28 @@ import {
   type SettingsTab,
   type ThemeMode,
 } from '@/stores/useSettingsStore';
+import { useSyncStore } from '@/stores/useSyncStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
-import { exportWorkspaceSnapshot, seedMockObjects } from '@cortix/db';
+import {
+  exportWorkspaceSnapshot,
+  importWorkspaceSnapshot,
+  seedMockObjects,
+} from '@cortix/db';
+import { formatTimestamp } from '@cortix/core';
 
 const TABS: {
   id: SettingsTab;
   labelKey:
     | 'settings.tabs.general'
     | 'settings.tabs.types'
+    | 'settings.tabs.sync'
     | 'settings.tabs.data'
     | 'settings.tabs.about';
   icon: typeof Settings;
 }[] = [
   { id: 'general', labelKey: 'settings.tabs.general', icon: Sliders },
   { id: 'types', labelKey: 'settings.tabs.types', icon: Layers },
+  { id: 'sync', labelKey: 'settings.tabs.sync', icon: RefreshCw },
   { id: 'data', labelKey: 'settings.tabs.data', icon: Database },
   { id: 'about', labelKey: 'settings.tabs.about', icon: Info },
 ];
@@ -108,7 +118,22 @@ export function SettingsModal({
   const summariesById = useSchemaStore((s) => s.summariesById);
   const refreshCounts = useSchemaStore((s) => s.refreshCounts);
   const refreshSummaries = useSchemaStore((s) => s.refreshSummaries);
+  const reloadAll = useSchemaStore((s) => s.reloadAll);
   const resetAllData = useSchemaStore((s) => s.resetAllData);
+
+  const syncStatus = useSyncStore((s) => s.status);
+  const syncHubAvailable = useSyncStore((s) => s.hubAvailable);
+  const syncHubDisplayDir = useSyncStore((s) => s.hubDisplayDir);
+  const syncDeviceId = useSyncStore((s) => s.deviceId);
+  const syncLastSyncedAt = useSyncStore((s) => s.lastSyncedAt);
+  const syncLastPulledSeq = useSyncStore((s) => s.lastPulledSeq);
+  const syncPendingCount = useSyncStore((s) => s.pendingCount);
+  const syncConflictCount = useSyncStore((s) => s.lastConflictCount);
+  const syncLastError = useSyncStore((s) => s.lastError);
+  const syncNow = useSyncStore((s) => s.syncNow);
+  const pairWithToken = useSyncStore((s) => s.pairWithToken);
+  const resyncFromHub = useSyncStore((s) => s.resyncFromHub);
+  const refreshSyncMetrics = useSyncStore((s) => s.refreshLocalMetrics);
 
   const route = useWorkspaceStore((s) => s.route);
   const openSchemaModal = useWorkspaceStore((s) => s.openSchemaModal);
@@ -134,7 +159,18 @@ export function SettingsModal({
     types: number;
     objects: number;
   } | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importCounts, setImportCounts] = useState<{
+    types: number;
+    objects: number;
+    views: number;
+  } | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [confirmResyncOpen, setConfirmResyncOpen] = useState(false);
+  const [pairTokenDraft, setPairTokenDraft] = useState('');
+  const [pairingBusy, setPairingBusy] = useState(false);
   const [attachmentStatus, setAttachmentStatus] =
     useState<AttachmentStorageStatus | null>(null);
   const [pickingFolder, setPickingFolder] = useState(false);
@@ -143,8 +179,11 @@ export function SettingsModal({
     if (settingsOpen && currentTypeId) {
       setSeedTypeId((prev) => (prev && typesById[prev] ? prev : currentTypeId));
       setExportCounts(null);
+      setImportCounts(null);
+      setImportError(null);
+      void refreshSyncMetrics();
     }
-  }, [settingsOpen, currentTypeId, typesById]);
+  }, [settingsOpen, currentTypeId, typesById, refreshSyncMetrics]);
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -207,6 +246,45 @@ export function SettingsModal({
       setExporting(false);
     }
   };
+
+  const handleImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || importing) return;
+    setImporting(true);
+    setImportCounts(null);
+    setImportError(null);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as unknown;
+      const counts = await importWorkspaceSnapshot(parsed);
+      await reloadAll();
+      bumpDataVersion();
+      await refreshSyncMetrics();
+      setImportCounts(counts);
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const syncStatusLabel = (() => {
+    switch (syncStatus) {
+      case 'syncing':
+        return t('settings.sync.statusSyncing');
+      case 'synced':
+        return t('settings.sync.statusSynced');
+      case 'offline':
+        return t('settings.sync.statusOffline');
+      case 'unpaired':
+        return t('settings.sync.statusUnpaired');
+      case 'error':
+        return t('settings.sync.statusError');
+      default:
+        return t('settings.sync.statusIdle');
+    }
+  })();
 
   const handleSeed1000 = async () => {
     const schema = seedTypeId ? typesById[seedTypeId] : undefined;
@@ -621,6 +699,179 @@ export function SettingsModal({
                 </div>
               )}
 
+              {activeTab === 'sync' && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
+                        {t('settings.sync.heading')}
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[#6E6A61] dark:text-[#A39E93]">
+                        {t('settings.sync.subheading')}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={syncStatus === 'syncing'}
+                      onClick={() => void syncNow()}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#1C1B18] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#33312C] disabled:opacity-50 dark:bg-[#F2F0EB] dark:text-[#1C1B18] dark:hover:bg-[#E0DDD6]"
+                    >
+                      <RefreshCw
+                        size={13}
+                        className={syncStatus === 'syncing' ? 'animate-spin' : ''}
+                      />
+                      <span>
+                        {syncStatus === 'syncing'
+                          ? t('settings.sync.syncing')
+                          : t('settings.sync.syncNow')}
+                      </span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-3 dark:border-[#312F2A] dark:bg-[#23221E]">
+                      <div className="text-[11px] text-[#8C877C] dark:text-[#9E998E]">
+                        {t('settings.sync.statusLabel')}
+                      </div>
+                      <div className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
+                        <span
+                          className={cn(
+                            'h-2 w-2 shrink-0 rounded-full',
+                            syncStatus === 'synced'
+                              ? 'bg-emerald-500'
+                              : syncStatus === 'syncing'
+                                ? 'bg-amber-500'
+                                : syncStatus === 'error' || syncStatus === 'unpaired'
+                                  ? 'bg-red-500'
+                                  : 'bg-[#A8A296]',
+                          )}
+                        />
+                        <span className="truncate">{syncStatusLabel}</span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-3 dark:border-[#312F2A] dark:bg-[#23221E]">
+                      <div className="text-[11px] text-[#8C877C] dark:text-[#9E998E]">
+                        {t('settings.sync.watermark')}
+                      </div>
+                      <div className="mt-1 font-mono text-xs font-semibold tabular-nums text-[#1C1B18] dark:text-[#F2F0EB]">
+                        #{syncLastPulledSeq}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] p-3 dark:border-[#312F2A] dark:bg-[#23221E]">
+                      <div className="text-[11px] text-[#8C877C] dark:text-[#9E998E]">
+                        {t('settings.sync.pendingChanges')}
+                      </div>
+                      <div className="mt-1 font-mono text-xs font-semibold tabular-nums text-[#1C1B18] dark:text-[#F2F0EB]">
+                        {syncPendingCount}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 rounded-xl border border-[#E7E5E0] bg-white p-4 text-xs dark:border-[#312F2A] dark:bg-[#23221E]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#6E6A61] dark:text-[#A39E93]">
+                        {t('settings.sync.lastSynced')}
+                      </span>
+                      <span className="font-medium text-[#1C1B18] dark:text-[#F2F0EB]">
+                        {syncLastSyncedAt
+                          ? formatTimestamp(syncLastSyncedAt)
+                          : t('settings.sync.neverSynced')}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#6E6A61] dark:text-[#A39E93]">
+                        {t('settings.sync.hubLocation')}
+                      </span>
+                      <span className="truncate font-mono text-[11px] text-[#1C1B18] dark:text-[#F2F0EB]">
+                        {syncHubDisplayDir ?? '~/.cortix/sync'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#6E6A61] dark:text-[#A39E93]">
+                        {t('settings.sync.deviceId')}
+                      </span>
+                      <span className="truncate font-mono text-[11px] text-[#6E6A61] dark:text-[#A39E93]">
+                        {syncDeviceId ?? '—'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {syncConflictCount > 0 && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+                      {t('settings.sync.conflictNotice', { count: syncConflictCount })}
+                    </div>
+                  )}
+
+                  {syncLastError && (
+                    <div className="rounded-xl border border-red-200 bg-red-50/70 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+                      {syncLastError}
+                    </div>
+                  )}
+
+                  {syncHubAvailable && syncStatus === 'unpaired' && (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!pairTokenDraft.trim() || pairingBusy) return;
+                        setPairingBusy(true);
+                        try {
+                          const ok = await pairWithToken(pairTokenDraft);
+                          if (ok) setPairTokenDraft('');
+                        } finally {
+                          setPairingBusy(false);
+                        }
+                      }}
+                      className="space-y-2.5 rounded-xl border border-[#E7E5E0] bg-white p-4 dark:border-[#312F2A] dark:bg-[#23221E]"
+                    >
+                      <div className="text-xs font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
+                        {t('settings.sync.pairingTitle')}
+                      </div>
+                      <p className="text-[11px] text-[#6E6A61] dark:text-[#A39E93]">
+                        {t('settings.sync.pairingDesc')}
+                      </p>
+                      <div className="flex gap-2">
+                        <input
+                          type="password"
+                          value={pairTokenDraft}
+                          onChange={(e) => setPairTokenDraft(e.target.value)}
+                          placeholder={t('settings.sync.pairingPlaceholder')}
+                          className="h-8 min-w-0 flex-1 rounded-lg border border-[#E7E5E0] bg-white px-2.5 font-mono text-xs text-[#1C1B18] focus:border-[#1C1B18] focus:outline-none dark:border-[#3A3731] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:focus:border-[#F2F0EB]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={pairingBusy || !pairTokenDraft.trim()}
+                          className="rounded-lg bg-[#1C1B18] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#33312C] disabled:opacity-50 dark:bg-[#F2F0EB] dark:text-[#1C1B18]"
+                        >
+                          {t('settings.sync.pairingBtn')}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E7E5E0] bg-white p-4 dark:border-[#312F2A] dark:bg-[#23221E]">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
+                        {t('settings.sync.resyncTitle')}
+                      </div>
+                      <div className="text-[11px] text-[#6E6A61] dark:text-[#A39E93]">
+                        {t('settings.sync.resyncDesc')}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!syncHubAvailable}
+                      onClick={() => setConfirmResyncOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-3 py-1.5 text-xs font-medium text-[#1C1B18] hover:bg-[#EFECE6] disabled:opacity-50 dark:border-[#3A3731] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:hover:bg-[#2C2A25]"
+                    >
+                      <RotateCcw size={13} />
+                      <span>{t('settings.sync.resyncBtn')}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {activeTab === 'data' && (
                 <div className="space-y-4">
                   <div>
@@ -770,6 +1021,53 @@ export function SettingsModal({
                           types: exportCounts.types,
                           objects: exportCounts.objects,
                         })}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-3 rounded-xl border border-[#E7E5E0] bg-white p-4 dark:border-[#312F2A] dark:bg-[#23221E]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-[#1C1B18] dark:text-[#F2F0EB]">
+                          {t('settings.data.importTitle')}
+                        </div>
+                        <div className="text-[11px] text-[#6E6A61] dark:text-[#A39E93]">
+                          {t('settings.data.importDesc')}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={importing}
+                        onClick={() => importInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E5E0] bg-[#FAF9F7] px-3 py-1.5 text-xs font-medium text-[#1C1B18] hover:bg-[#EFECE6] disabled:opacity-50 dark:border-[#3A3731] dark:bg-[#1C1B18] dark:text-[#F2F0EB] dark:hover:bg-[#2C2A25]"
+                      >
+                        <Upload size={13} />
+                        <span>
+                          {importing
+                            ? t('settings.data.importing')
+                            : t('settings.data.importJson')}
+                        </span>
+                      </button>
+                      <input
+                        ref={importInputRef}
+                        type="file"
+                        accept="application/json,.json"
+                        className="hidden"
+                        onChange={(e) => void handleImportJsonFile(e)}
+                      />
+                    </div>
+                    {importCounts && (
+                      <div className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                        {t('settings.data.importedBanner', {
+                          types: importCounts.types,
+                          objects: importCounts.objects,
+                          views: importCounts.views,
+                        })}
+                      </div>
+                    )}
+                    {importError && (
+                      <div className="rounded-lg bg-red-50 px-2.5 py-1.5 text-[11px] font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300">
+                        {t('settings.data.importFailed', { error: importError })}
                       </div>
                     )}
                   </div>
@@ -924,6 +1222,18 @@ export function SettingsModal({
           navigateToType('type_book');
           bumpDataVersion();
           closeSettings();
+        }}
+      />
+
+      <ConfirmDialog
+        open={confirmResyncOpen}
+        onOpenChange={setConfirmResyncOpen}
+        title={t('settings.sync.resyncConfirmTitle')}
+        description={t('settings.sync.resyncConfirmDesc')}
+        confirmLabel={t('settings.sync.resyncConfirmAction')}
+        destructive
+        onConfirm={async () => {
+          await resyncFromHub();
         }}
       />
     </Dialog.Root>

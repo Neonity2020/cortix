@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { cortixAttachmentsPlugin } from './vite-attachments-plugin';
 import { cortixPiAiPlugin } from './vite-pi-ai-plugin';
+import { cortixSyncPlugin } from './vite-sync-plugin';
 import { cortixYouTubePlugin } from './vite-youtube-plugin';
 
 export default defineConfig({
@@ -12,6 +13,7 @@ export default defineConfig({
     cortixAttachmentsPlugin(),
     cortixPiAiPlugin(),
     cortixYouTubePlugin(),
+    cortixSyncPlugin(),
   ],
   resolve: {
     alias: {

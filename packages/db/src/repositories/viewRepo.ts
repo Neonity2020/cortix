@@ -1,7 +1,16 @@
 import { dbClient } from '../client';
-import { generateId } from '@cortix/core';
-import type { ObjectTypeId } from '@cortix/core';
-import type { CollectionView, ViewLayout } from '@cortix/core';
+import {
+  buildOutboxDeleteStmt,
+  buildOutboxUpsertStmt,
+  notifyLocalMutation,
+} from '../syncClient';
+import {
+  generateId,
+  type CollectionView,
+  type ObjectTypeId,
+  type SyncCollectionViewRow,
+  type ViewLayout,
+} from '@cortix/core';
 
 interface ViewRow {
   id: string;
@@ -9,6 +18,7 @@ interface ViewRow {
   name: string;
   layout: string;
   config_json: string;
+  updated_at?: number;
 }
 
 interface ViewConfigPayload {
@@ -40,7 +50,7 @@ function rowToView(row: ViewRow): CollectionView {
 export const viewRepo = {
   async listViewsByType(typeId: ObjectTypeId): Promise<CollectionView[]> {
     const rows = await dbClient.query<ViewRow>(
-      'SELECT id, type_id, name, layout, config_json FROM collection_views WHERE type_id = ? ORDER BY rowid ASC',
+      'SELECT id, type_id, name, layout, config_json, updated_at FROM collection_views WHERE type_id = ? ORDER BY rowid ASC',
       [typeId],
     );
     return rows.map(rowToView);
@@ -49,6 +59,7 @@ export const viewRepo = {
   async createView(
     input: Omit<CollectionView, 'id'> & { id?: string },
   ): Promise<CollectionView> {
+    const now = Date.now();
     const view: CollectionView = {
       id: input.id ?? generateId('view'),
       typeId: input.typeId,
@@ -67,14 +78,28 @@ export const viewRepo = {
       columnState: view.columnState,
     });
 
-    await dbClient.exec(
-      'INSERT INTO collection_views (id, type_id, name, layout, config_json) VALUES (?, ?, ?, ?, ?)',
-      [view.id, view.typeId, view.name, view.layout, configJson],
-    );
+    const syncRow: SyncCollectionViewRow = {
+      id: view.id,
+      type_id: view.typeId,
+      name: view.name,
+      layout: view.layout,
+      config_json: configJson,
+      updated_at: now,
+    };
+
+    await dbClient.transaction([
+      {
+        sql: 'INSERT INTO collection_views (id, type_id, name, layout, config_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        params: [view.id, view.typeId, view.name, view.layout, configJson, now],
+      },
+      ...buildOutboxUpsertStmt('collection_views', view.id, syncRow, now),
+    ]);
+    notifyLocalMutation();
     return view;
   },
 
   async updateView(view: CollectionView): Promise<CollectionView> {
+    const now = Date.now();
     const configJson = JSON.stringify({
       filters: view.filters,
       filterConjunction: view.filterConjunction,
@@ -82,14 +107,32 @@ export const viewRepo = {
       columnState: view.columnState,
     });
 
-    await dbClient.exec(
-      'UPDATE collection_views SET name = ?, layout = ?, config_json = ? WHERE id = ?',
-      [view.name, view.layout, configJson, view.id],
-    );
+    const syncRow: SyncCollectionViewRow = {
+      id: view.id,
+      type_id: view.typeId,
+      name: view.name,
+      layout: view.layout,
+      config_json: configJson,
+      updated_at: now,
+    };
+
+    await dbClient.transaction([
+      {
+        sql: 'UPDATE collection_views SET name = ?, layout = ?, config_json = ?, updated_at = ? WHERE id = ?',
+        params: [view.name, view.layout, configJson, now, view.id],
+      },
+      ...buildOutboxUpsertStmt('collection_views', view.id, syncRow, now),
+    ]);
+    notifyLocalMutation();
     return view;
   },
 
   async deleteView(viewId: string): Promise<void> {
-    await dbClient.exec('DELETE FROM collection_views WHERE id = ?', [viewId]);
+    const now = Date.now();
+    await dbClient.transaction([
+      { sql: 'DELETE FROM collection_views WHERE id = ?', params: [viewId] },
+      ...buildOutboxDeleteStmt('collection_views', viewId, now),
+    ]);
+    notifyLocalMutation();
   },
 };

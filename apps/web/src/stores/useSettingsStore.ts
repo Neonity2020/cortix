@@ -3,7 +3,7 @@ import { create } from 'zustand';
 export type Locale = 'en' | 'zh';
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
-export type SettingsTab = 'general' | 'types' | 'data' | 'about';
+export type SettingsTab = 'general' | 'types' | 'sync' | 'data' | 'about';
 
 export const SETTINGS_STORAGE_KEY = 'cortix:settings';
 
