@@ -27,14 +27,15 @@ import {
   Undo2,
   Unlink,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { normalizeUrl } from '@cortix/core';
+import { useEffect, useState, type ReactNode } from 'react';
+import { isAttachmentLink, normalizeUrl } from '@cortix/core';
+import { resolveAttachmentUrl } from '@/lib/attachments';
 import { cn } from '@/lib/cn';
 import { useI18n } from '@/lib/i18n';
 
 interface EditorToolbarProps {
   editor: Editor;
-  onInsertImage?: () => void;
+  onInsertAttachment?: () => void;
 }
 
 interface ToolbarButtonProps {
@@ -86,7 +87,7 @@ function ToolbarDivider() {
   );
 }
 
-export function EditorToolbar({ editor, onInsertImage }: EditorToolbarProps) {
+export function EditorToolbar({ editor, onInsertAttachment }: EditorToolbarProps) {
   const { t } = useI18n();
   const [linkPopoverOpen, setLinkPopoverOpen] = useState(false);
   const [linkUrlDraft, setLinkUrlDraft] = useState('');
@@ -114,6 +115,25 @@ export function EditorToolbar({ editor, onInsertImage }: EditorToolbarProps) {
       isTable: e.isActive('table'),
     }),
   });
+
+  // Attachment links (e.g. inserted PDFs) store a relative `attachments/...`
+  // path that only becomes openable once resolved to a blob/server URL.
+  const [resolvedLinkHref, setResolvedLinkHref] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const href = state.linkHref;
+    if (!href || !isAttachmentLink(href)) {
+      setResolvedLinkHref(null);
+      return;
+    }
+    setResolvedLinkHref(null);
+    void resolveAttachmentUrl(href).then((result) => {
+      if (alive && result.status === 'ok') setResolvedLinkHref(result.url);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [state.linkHref]);
 
   const openLinkPopover = () => {
     setLinkUrlDraft(state.linkHref);
@@ -384,10 +404,10 @@ export function EditorToolbar({ editor, onInsertImage }: EditorToolbarProps) {
         >
           <Minus size={14} />
         </ToolbarButton>
-        {onInsertImage && (
+        {onInsertAttachment && (
           <ToolbarButton
             title={t('editor.toolbar.image')}
-            onClick={onInsertImage}
+            onClick={onInsertAttachment}
           >
             <ImagePlus size={14} />
           </ToolbarButton>
@@ -398,7 +418,7 @@ export function EditorToolbar({ editor, onInsertImage }: EditorToolbarProps) {
       {state.isLink && state.linkHref && !linkPopoverOpen && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EFECE6] bg-white/80 px-3 py-1.5 text-xs dark:border-[#2A2824] dark:bg-[#1C1B18]/80">
           <a
-            href={state.linkHref}
+            href={resolvedLinkHref ?? state.linkHref}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex min-w-0 items-center gap-1 text-sky-700 hover:underline dark:text-sky-400"

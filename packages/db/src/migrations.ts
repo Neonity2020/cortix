@@ -11,6 +11,7 @@ import {
 } from '@cortix/core';
 import type {
   ObjectTypeSchema,
+  PropertySchema,
   PropertyValue,
   SelectOption,
   SpaceObject,
@@ -137,6 +138,54 @@ async function ensureDailyNoteSystemType(): Promise<void> {
   await dbClient.transaction(statements);
 }
 
+export const BOOK_COVER_PROPERTY: PropertySchema = {
+  id: 'prop_book_cover',
+  name: 'Cover',
+  type: 'image',
+  isVisibleInCard: true,
+  config: {},
+};
+
+/**
+ * Pure helper: prepends the built-in Book Cover property when missing.
+ * Returns the original array unchanged when the property already exists.
+ */
+export function withBookCoverProperty(properties: PropertySchema[]): PropertySchema[] {
+  if (properties.some((p) => p.id === BOOK_COVER_PROPERTY.id)) return properties;
+  return [BOOK_COVER_PROPERTY, ...properties];
+}
+
+/**
+ * Idempotently ensures the built-in Book `Cover` image property exists on
+ * both newly seeded workspaces and existing upgraded databases (mirrors
+ * ensureDailyNoteSystemType above).
+ */
+async function ensureBookCoverProperty(): Promise<void> {
+  const rows = await dbClient.query<{ properties_json: string }>(
+    'SELECT properties_json FROM object_types WHERE id = ?',
+    ['type_book'],
+  );
+  if (rows.length === 0) return;
+
+  let properties: PropertySchema[];
+  try {
+    const parsed = JSON.parse(rows[0]!.properties_json) as unknown;
+    if (!Array.isArray(parsed)) return;
+    properties = parsed as PropertySchema[];
+  } catch {
+    return;
+  }
+
+  const next = withBookCoverProperty(properties);
+  if (next === properties) return;
+
+  await dbClient.exec('UPDATE object_types SET properties_json = ?, updated_at = ? WHERE id = ?', [
+    JSON.stringify(next),
+    Date.now(),
+    'type_book',
+  ]);
+}
+
 async function seedTodayWelcomeDailyNote(): Promise<void> {
   const todayKey = formatLocalDateKey(new Date());
   const id = dailyNoteIdForDate(todayKey);
@@ -191,9 +240,11 @@ export async function runMigrationsAndSeed(): Promise<{ backend: PersistenceBack
   if (existingCount === 0) {
     await seedInitialData();
     await ensureDailyNoteSystemType();
+    await ensureBookCoverProperty();
     await seedTodayWelcomeDailyNote();
   } else {
     await ensureDailyNoteSystemType();
+    await ensureBookCoverProperty();
   }
 
   return { backend };
@@ -345,6 +396,13 @@ async function seedInitialData(): Promise<void> {
     createdAt: now + 3,
     updatedAt: now + 3,
     properties: [
+      {
+        id: 'prop_book_cover',
+        name: 'Cover',
+        type: 'image',
+        isVisibleInCard: true,
+        config: {},
+      },
       {
         id: 'prop_book_author',
         name: 'Author',

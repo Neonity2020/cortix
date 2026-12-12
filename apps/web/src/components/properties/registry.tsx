@@ -6,6 +6,7 @@ import type {
 } from '@cortix/core';
 import { CheckboxCell } from './CheckboxCell';
 import { DateCell } from './DateCell';
+import { ImageCell } from './ImageCell';
 import { NumberCell } from './NumberCell';
 import { RelationCell } from './RelationCell';
 import { SelectCell } from './SelectCell';
@@ -46,6 +47,16 @@ export function PropertyRenderer({
       return (
         <UrlCell
           property={property as PropertySchema<'url'>}
+          value={value}
+          mode={mode}
+          readOnly={readOnly}
+          onChange={onChange}
+        />
+      );
+    case 'image':
+      return (
+        <ImageCell
+          property={property as PropertySchema<'image'>}
           value={value}
           mode={mode}
           readOnly={readOnly}

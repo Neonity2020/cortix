@@ -1,6 +1,7 @@
 import {
   ATTACHMENT_LINK_PREFIX,
   MAX_ATTACHMENT_BYTES,
+  attachmentKindForFile,
   buildAttachmentFilename,
   deriveImageAltText,
   extractAttachmentFilename,
@@ -473,30 +474,31 @@ export async function getAttachmentStorageStatus(): Promise<AttachmentStorageSta
 }
 
 /**
- * Persists a pasted, dropped, or selected image into the active user attachment
- * storage and returns a clean relative Markdown link (`attachments/<filename>`).
- * Never encodes or returns base64 data URIs.
+ * Persists a pasted, dropped, or selected image or PDF into the active user
+ * attachment storage and returns a clean relative Markdown link
+ * (`attachments/<filename>`). Never encodes or returns base64 data URIs.
+ * Throws `EMPTY_FILE` / `FILE_TOO_LARGE` / `UNSUPPORTED_ATTACHMENT_TYPE`.
  */
-export async function saveImageAttachment(
+export async function saveAttachmentFile(
   file: File | Blob,
   options?: { name?: string },
 ): Promise<SavedAttachment> {
   if (file.size <= 0) {
-    throw new Error('EMPTY_IMAGE');
+    throw new Error('EMPTY_FILE');
   }
   if (file.size > MAX_ATTACHMENT_BYTES) {
-    throw new Error('IMAGE_TOO_LARGE');
+    throw new Error('FILE_TOO_LARGE');
   }
 
   const originalName =
     options?.name ?? (file instanceof File && file.name ? file.name : undefined);
   const mimeType =
-    file.type && file.type.startsWith('image/')
+    file.type && (file.type.startsWith('image/') || file.type === 'application/pdf')
       ? file.type
       : mimeTypeForAttachmentFilename(originalName ?? 'image.png');
 
-  if (!mimeType.startsWith('image/')) {
-    throw new Error('UNSUPPORTED_IMAGE_TYPE');
+  if (!attachmentKindForFile(originalName ?? '', mimeType)) {
+    throw new Error('UNSUPPORTED_ATTACHMENT_TYPE');
   }
 
   const filename = buildAttachmentFilename({
@@ -580,6 +582,34 @@ export async function saveImageAttachment(
     locationLabel: 'IndexedDB / attachments',
     previewUrl: immediatePreviewUrl,
   };
+}
+
+/**
+ * Image-only variant of {@link saveAttachmentFile} kept for image fields
+ * (e.g. covers): rejects PDFs and maps generic error codes back to the
+ * legacy `EMPTY_IMAGE` / `IMAGE_TOO_LARGE` / `UNSUPPORTED_IMAGE_TYPE` codes.
+ */
+export async function saveImageAttachment(
+  file: File | Blob,
+  options?: { name?: string },
+): Promise<SavedAttachment> {
+  const originalName =
+    options?.name ?? (file instanceof File && file.name ? file.name : undefined);
+  if (attachmentKindForFile(originalName ?? '', file.type ?? '') === 'pdf') {
+    throw new Error('UNSUPPORTED_IMAGE_TYPE');
+  }
+  try {
+    return await saveAttachmentFile(file, options);
+  } catch (err) {
+    if (err instanceof Error) {
+      if (err.message === 'EMPTY_FILE') throw new Error('EMPTY_IMAGE');
+      if (err.message === 'FILE_TOO_LARGE') throw new Error('IMAGE_TOO_LARGE');
+      if (err.message === 'UNSUPPORTED_ATTACHMENT_TYPE') {
+        throw new Error('UNSUPPORTED_IMAGE_TYPE');
+      }
+    }
+    throw err;
+  }
 }
 
 /**
@@ -676,21 +706,18 @@ export async function resolveAttachmentUrl(src: string): Promise<ResolvedAttachm
   return { status: 'missing' };
 }
 
-/**
- * Extracts image files from a ClipboardEvent / DragEvent DataTransfer.
- */
-export function extractImageFilesFromDataTransfer(dt: DataTransfer | null): File[] {
+function extractAttachmentFiles(
+  dt: DataTransfer | null,
+  acceptKind: (kind: ReturnType<typeof attachmentKindForFile>) => boolean,
+): File[] {
   if (!dt) return [];
 
   const files: File[] = [];
   const seen = new Set<string>();
 
-  const pushIfImage = (file: File | null) => {
+  const pushIfAccepted = (file: File | null) => {
     if (!file) return;
-    const isImage =
-      file.type.startsWith('image/') ||
-      /\.(png|jpe?g|webp|gif|svg|avif|bmp|ico)$/i.test(file.name);
-    if (!isImage) return;
+    if (!acceptKind(attachmentKindForFile(file.name, file.type))) return;
     const dedupKey = `${file.name}:${file.size}:${file.type}:${file.lastModified}`;
     if (seen.has(dedupKey)) return;
     seen.add(dedupKey);
@@ -701,18 +728,33 @@ export function extractImageFilesFromDataTransfer(dt: DataTransfer | null): File
     for (let i = 0; i < dt.items.length; i += 1) {
       const item = dt.items[i]!;
       if (item.kind === 'file') {
-        pushIfImage(item.getAsFile());
+        pushIfAccepted(item.getAsFile());
       }
     }
   }
 
   if (dt.files && dt.files.length > 0) {
     for (let i = 0; i < dt.files.length; i += 1) {
-      pushIfImage(dt.files[i] ?? null);
+      pushIfAccepted(dt.files[i] ?? null);
     }
   }
 
   return files;
+}
+
+/**
+ * Extracts supported attachment files (images and PDFs) from a
+ * ClipboardEvent / DragEvent DataTransfer.
+ */
+export function extractAttachmentFilesFromDataTransfer(dt: DataTransfer | null): File[] {
+  return extractAttachmentFiles(dt, (kind) => kind !== null);
+}
+
+/**
+ * Extracts image files from a ClipboardEvent / DragEvent DataTransfer.
+ */
+export function extractImageFilesFromDataTransfer(dt: DataTransfer | null): File[] {
+  return extractAttachmentFiles(dt, (kind) => kind === 'image');
 }
 
 /**

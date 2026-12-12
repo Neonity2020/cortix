@@ -6,7 +6,7 @@ import type { Plugin } from 'vite';
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MiB
 const SAFE_FILENAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,179}$/;
 
-const IMAGE_MIME_BY_EXT: Record<string, string> = {
+const ATTACHMENT_MIME_BY_EXT: Record<string, string> = {
   png: 'image/png',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
@@ -16,6 +16,7 @@ const IMAGE_MIME_BY_EXT: Record<string, string> = {
   avif: 'image/avif',
   bmp: 'image/bmp',
   ico: 'image/x-icon',
+  pdf: 'application/pdf',
 };
 
 function resolveAttachmentsDirectory(): { dir: string; displayDir: string } {
@@ -29,11 +30,11 @@ function resolveAttachmentsDirectory(): { dir: string; displayDir: string } {
   return { dir, displayDir };
 }
 
-function getImageMime(filename: string): string | null {
+function getAttachmentMime(filename: string): string | null {
   const extMatch = /\.([a-zA-Z0-9]+)$/.exec(filename);
   const ext = extMatch?.[1]?.toLowerCase();
   if (!ext) return null;
-  return IMAGE_MIME_BY_EXT[ext] ?? null;
+  return ATTACHMENT_MIME_BY_EXT[ext] ?? null;
 }
 
 function resolveSafeFilePath(baseDir: string, filename: string): string | null {
@@ -131,7 +132,7 @@ function createAttachmentsMiddleware() {
       return;
     }
 
-    // 2. Binary image upload to ~/.cortix/attachments/<filename>
+    // 2. Binary attachment upload (image or PDF) to ~/.cortix/attachments/<filename>
     if (pathname === '/__cortix_attachments/upload' && method === 'POST') {
       const headerFilename = req.headers['x-cortix-filename'];
       const filename = Array.isArray(headerFilename)
@@ -139,9 +140,9 @@ function createAttachmentsMiddleware() {
         : headerFilename?.trim() ?? '';
 
       const targetPath = resolveSafeFilePath(dir, filename);
-      const extMime = getImageMime(filename);
+      const extMime = getAttachmentMime(filename);
       if (!targetPath || !extMime) {
-        sendJson(res, 400, { error: 'Invalid image filename or unsupported extension' });
+        sendJson(res, 400, { error: 'Invalid attachment filename or unsupported extension' });
         return;
       }
 
@@ -156,16 +157,17 @@ function createAttachmentsMiddleware() {
       if (
         contentType &&
         !contentType.startsWith('image/') &&
+        contentType !== 'application/pdf' &&
         contentType !== 'application/octet-stream'
       ) {
-        sendJson(res, 415, { error: 'Only image attachments are supported' });
+        sendJson(res, 415, { error: 'Only image and PDF attachments are supported' });
         return;
       }
 
       try {
         const bytes = await readRequestBody(req, MAX_UPLOAD_BYTES);
         if (bytes.byteLength === 0) {
-          sendJson(res, 400, { error: 'Empty image payload' });
+          sendJson(res, 400, { error: 'Empty attachment payload' });
           return;
         }
 
@@ -176,13 +178,17 @@ function createAttachmentsMiddleware() {
           path: `attachments/${filename}`,
           filename,
           size: bytes.byteLength,
-          mimeType: contentType && contentType.startsWith('image/') ? contentType : extMime,
+          mimeType:
+            contentType &&
+            (contentType.startsWith('image/') || contentType === 'application/pdf')
+              ? contentType
+              : extMime,
           dir,
           displayDir,
         });
       } catch (err) {
         if (err instanceof Error && err.message === 'PAYLOAD_TOO_LARGE') {
-          sendJson(res, 413, { error: 'Image exceeds 25 MiB limit' });
+          sendJson(res, 413, { error: 'Attachment exceeds 25 MiB limit' });
           return;
         }
         sendJson(res, 500, {
@@ -204,7 +210,7 @@ function createAttachmentsMiddleware() {
       }
 
       const targetPath = resolveSafeFilePath(dir, filename);
-      const mime = getImageMime(filename);
+      const mime = getAttachmentMime(filename);
       if (!targetPath || !mime) {
         next();
         return;
@@ -242,8 +248,9 @@ function createAttachmentsMiddleware() {
 
 /**
  * Local user-directory attachments bridge for Vite dev and preview servers.
- * Persists pasted/uploaded images to `~/.cortix/attachments/` (or `CORTIX_ATTACHMENTS_DIR`)
- * and serves them at `/attachments/<filename>` so Markdown notes only store relative links.
+ * Persists pasted/uploaded images and PDFs to `~/.cortix/attachments/` (or
+ * `CORTIX_ATTACHMENTS_DIR`) and serves them at `/attachments/<filename>` so
+ * Markdown notes only store relative links.
  */
 export function cortixAttachmentsPlugin(): Plugin {
   const middleware = createAttachmentsMiddleware();

@@ -112,6 +112,28 @@ function unescapeStandaloneAmpersands(markdown: string): string {
  * never persist stray `&nbsp;` or trailing whitespace-only content, and
  * standalone `&amp;` entities in prose stay clean `&`.
  */
+/**
+ * CJK punctuation (fullwidth forms, CJK symbols, and common CJK-used
+ * punctuation such as “”‘’·…—). Each character is a single UTF-16 code
+ * unit, so masking preserves string length and offsets.
+ */
+const CJK_PUNCTUATION_RE =
+  /[\u3000-\u303F\uFF01-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF40\uFF5B-\uFF65\uFE30-\uFE4F\uFE50-\uFE6F\u00B7\u2026\u2014\u2018-\u201D]/g;
+
+/**
+ * Masks CJK punctuation as ordinary letters (`a`) for marked's
+ * `emStrongMask` hook. CommonMark's flanking rules treat punctuation
+ * before a closing delimiter as an opener when a letter follows, so
+ * `**重点。**后续` (sentence punctuation directly against `**`, no space —
+ * normal CJK typesetting) fails to render bold. Masking CJK punctuation
+ * in the copy marked uses for delimiter matching restores emphasis
+ * parsing there without mutating the stored Markdown or affecting
+ * ASCII punctuation handling. Length-preserving: 1 char -> 1 char.
+ */
+export function maskCjkPunctuationForEmphasis(src: string): string {
+  return src.replace(CJK_PUNCTUATION_RE, 'a');
+}
+
 export function normalizeEditorMarkdown(markdown: string): string {
   const cleaned = unescapeStandaloneAmpersands(
     markdown

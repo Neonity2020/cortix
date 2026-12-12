@@ -31,7 +31,7 @@ const STATIC_MIME_BY_EXT: Record<string, string> = {
   ttf: 'font/ttf',
 };
 
-const IMAGE_MIME_BY_EXT: Record<string, string> = {
+const ATTACHMENT_MIME_BY_EXT: Record<string, string> = {
   png: 'image/png',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
@@ -41,6 +41,7 @@ const IMAGE_MIME_BY_EXT: Record<string, string> = {
   avif: 'image/avif',
   bmp: 'image/bmp',
   ico: 'image/x-icon',
+  pdf: 'application/pdf',
 };
 
 // ---------------------------------------------------------------------------
@@ -444,7 +445,7 @@ export async function startCortixDesktopServer(
     const method = (req.method ?? 'GET').toUpperCase();
 
     try {
-      // --- 1. Image Attachments Bridge ---
+      // --- 1. Attachments Bridge (images & PDFs) ---
       if (pathname === '/__cortix_attachments/status' && method === 'GET') {
         sendJson(res, 200, {
           available: true,
@@ -461,9 +462,9 @@ export async function startCortixDesktopServer(
         ).trim();
 
         const targetPath = resolveSafeFilePath(attachmentsDir, filename);
-        const extMime = getExtMime(filename, IMAGE_MIME_BY_EXT);
+        const extMime = getExtMime(filename, ATTACHMENT_MIME_BY_EXT);
         if (!targetPath || !extMime) {
-          sendJson(res, 400, { error: 'Invalid image filename or unsupported extension' });
+          sendJson(res, 400, { error: 'Invalid attachment filename or unsupported extension' });
           return;
         }
 
@@ -478,15 +479,16 @@ export async function startCortixDesktopServer(
         if (
           contentType &&
           !contentType.startsWith('image/') &&
+          contentType !== 'application/pdf' &&
           contentType !== 'application/octet-stream'
         ) {
-          sendJson(res, 415, { error: 'Only image attachments are supported' });
+          sendJson(res, 415, { error: 'Only image and PDF attachments are supported' });
           return;
         }
 
         const bytes = await readBody(req, MAX_UPLOAD_BYTES);
         if (bytes.byteLength === 0) {
-          sendJson(res, 400, { error: 'Empty image payload' });
+          sendJson(res, 400, { error: 'Empty attachment payload' });
           return;
         }
 
@@ -497,7 +499,11 @@ export async function startCortixDesktopServer(
           path: `attachments/${filename}`,
           filename,
           size: bytes.byteLength,
-          mimeType: contentType?.startsWith('image/') ? contentType : extMime,
+          mimeType:
+            contentType &&
+            (contentType.startsWith('image/') || contentType === 'application/pdf')
+              ? contentType
+              : extMime,
           dir: attachmentsDir,
           displayDir: attachmentsDisplayDir,
         });
@@ -514,7 +520,7 @@ export async function startCortixDesktopServer(
           return;
         }
         const targetPath = resolveSafeFilePath(attachmentsDir, filename);
-        const mime = getExtMime(filename, IMAGE_MIME_BY_EXT);
+        const mime = getExtMime(filename, ATTACHMENT_MIME_BY_EXT);
         if (!targetPath || !mime) {
           res.statusCode = 404;
           res.end('Not Found');

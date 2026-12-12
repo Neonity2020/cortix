@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  attachmentKindForFile,
   buildAttachmentFilename,
   deriveImageAltText,
   extensionForImageMime,
   extractAttachmentFilename,
   isAttachmentLink,
   isBase64ImageDataUrl,
+  isPdfAttachmentFilename,
   mimeTypeForAttachmentFilename,
   normalizeAttachmentPath,
   parseBase64ImageDataUrl,
@@ -59,6 +61,30 @@ describe('attachments helpers', () => {
     expect(extensionForImageMime('application/octet-stream', 'photo.jpeg')).toBe('jpg');
     expect(mimeTypeForAttachmentFilename('a.png')).toBe('image/png');
     expect(mimeTypeForAttachmentFilename('a.webp')).toBe('image/webp');
+    expect(extensionForImageMime('application/pdf')).toBe('pdf');
+    expect(mimeTypeForAttachmentFilename('a.pdf')).toBe('application/pdf');
+  });
+
+  it('classifies image and PDF attachment files, rejecting everything else', () => {
+    expect(attachmentKindForFile('photo.png', 'image/png')).toBe('image');
+    expect(attachmentKindForFile('paper.pdf', 'application/pdf')).toBe('pdf');
+    // Extension fallback when the MIME type is generic/missing
+    expect(attachmentKindForFile('paper.PDF', 'application/octet-stream')).toBe('pdf');
+    expect(attachmentKindForFile('scan.jpg', '')).toBe('image');
+    expect(attachmentKindForFile('notes.txt', 'text/plain')).toBeNull();
+    expect(attachmentKindForFile('archive.zip', 'application/zip')).toBeNull();
+    expect(isPdfAttachmentFilename('paper.pdf')).toBe(true);
+    expect(isPdfAttachmentFilename('photo.png')).toBe(false);
+
+    const fixedDate = new Date(2026, 3, 17, 9, 5, 42);
+    expect(
+      buildAttachmentFilename({
+        originalName: 'My Paper.pdf',
+        mimeType: 'application/pdf',
+        id: '01JQABCD1234EFGH',
+        now: fixedDate,
+      }),
+    ).toBe('20260417-090542-my-paper-1234efgh.pdf');
   });
 
   it('detects and decodes base64 image data URIs into raw bytes', () => {

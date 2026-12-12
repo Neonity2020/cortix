@@ -25,7 +25,7 @@ export interface SlashTriggerState {
 }
 
 export interface SlashCommandRunContext {
-  onPickImage?: () => void;
+  onPickAttachment?: () => void;
 }
 
 export interface SlashCommandItem {
@@ -154,7 +154,7 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
     icon: ImagePlus,
     run: (editor, range, ctx) => {
       editor.chain().focus().deleteRange(range).run();
-      ctx?.onPickImage?.();
+      ctx?.onPickAttachment?.();
     },
   },
   {

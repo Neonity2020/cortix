@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   looksLikeMarkdown,
+  maskCjkPunctuationForEmphasis,
   normalizeEditorMarkdown,
   stripMarkdown,
 } from '../markdown';
@@ -93,5 +94,24 @@ describe('normalizeEditorMarkdown', () => {
         '```',
       ].join('\n'),
     );
+  });
+});
+
+describe('maskCjkPunctuationForEmphasis', () => {
+  it('masks CJK punctuation as letters while preserving length and other characters', () => {
+    const src = '**这是重点。**还有下文，继续！';
+    const masked = maskCjkPunctuationForEmphasis(src);
+    expect(masked).toBe('**这是重点a**还有下文a继续a');
+    expect(masked.length).toBe(src.length);
+  });
+
+  it('covers fullwidth and bracket punctuation without touching ASCII punctuation or text', () => {
+    expect(maskCjkPunctuationForEmphasis('（结论）：《要点》；"quoted" — dash…')).toBe(
+      'a结论aaa要点aa"quoted" a dasha',
+    );
+    expect(maskCjkPunctuationForEmphasis('Hello, world. **bold text.**')).toBe(
+      'Hello, world. **bold text.**',
+    );
+    expect(maskCjkPunctuationForEmphasis('中文 English 123')).toBe('中文 English 123');
   });
 });

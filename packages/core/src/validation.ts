@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeAttachmentPath } from './attachments';
 import { normalizeUrl } from './utils';
 import type {
   PropertySchema,
@@ -27,6 +28,7 @@ export const selectOptionSchema = z.object({
 export const propertyTypeSchema = z.enum([
   'text',
   'url',
+  'image',
   'number',
   'date',
   'checkbox',
@@ -80,6 +82,22 @@ export function validatePropertyValue(
       const normalized = normalizeUrl(parsed.data);
       if (!normalized) return { success: false, error: 'Expected a valid http(s) URL' };
       return { success: true, value: normalized };
+    }
+    case 'image': {
+      const parsed = z.string().safeParse(value);
+      if (!parsed.success) return { success: false, error: 'Expected image string' };
+      const trimmed = parsed.data.trim();
+      if (trimmed === '') return { success: true, value: null };
+      // Uploaded files are stored as clean `attachments/<filename>` links;
+      // external http(s) image URLs are also accepted. Inline base64/blob
+      // values are rejected so stored data never embeds binary payloads.
+      const attachmentPath = normalizeAttachmentPath(trimmed);
+      if (attachmentPath) return { success: true, value: attachmentPath };
+      const normalizedUrl = normalizeUrl(trimmed);
+      if (!normalizedUrl) {
+        return { success: false, error: 'Expected an attachment link or http(s) image URL' };
+      }
+      return { success: true, value: normalizedUrl };
     }
     case 'number': {
       const parsed = z.number().finite().safeParse(value);
@@ -154,6 +172,12 @@ export function coercePropertyValue(
     case 'url': {
       if (typeof value === 'string') return normalizeUrl(value);
       return null;
+    }
+    case 'image': {
+      if (typeof value !== 'string') return null;
+      const trimmed = value.trim();
+      if (!trimmed) return null;
+      return normalizeAttachmentPath(trimmed) ?? normalizeUrl(trimmed);
     }
     case 'number': {
       if (typeof value === 'number' && Number.isFinite(value)) return value;

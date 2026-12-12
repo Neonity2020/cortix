@@ -60,6 +60,7 @@ function buildFilterClause(
   switch (propSchema.type) {
     case 'text':
     case 'url':
+    case 'image':
       return buildTextClause(extractExpr, operator, value, params);
     case 'number':
       return buildNumericClause(extractExpr, operator, value, params);
@@ -313,6 +314,7 @@ function buildSortExpr(rule: SortRule, schema: ObjectTypeSchema): string | null 
       return `COALESCE(${expr}, 0) ${dir}`;
     case 'text':
     case 'url':
+    case 'image':
       return `${emptyLast}, LOWER(CAST(${expr} AS TEXT)) ${dir}`;
     case 'date':
     case 'select':
@@ -379,6 +381,11 @@ export function getOperatorsForPropertyType(
       return [
         { value: 'contains', label: 'Contains' },
         { value: 'not_contains', label: 'Does not contain' },
+        { value: 'is_empty', label: 'Is empty' },
+        { value: 'is_not_empty', label: 'Is not empty' },
+      ];
+    case 'image':
+      return [
         { value: 'is_empty', label: 'Is empty' },
         { value: 'is_not_empty', label: 'Is not empty' },
       ];

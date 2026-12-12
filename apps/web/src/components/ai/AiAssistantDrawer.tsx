@@ -48,6 +48,7 @@ function formatPropertyForContext(
   switch (prop.type) {
     case 'text':
     case 'url':
+    case 'image':
       return typeof raw === 'string' && raw.trim() ? raw.trim() : null;
     case 'number':
       return typeof raw === 'number'

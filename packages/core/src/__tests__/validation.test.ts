@@ -162,4 +162,42 @@ describe('coercePropertyValue', () => {
     );
     expect(coercePropertyValue('javascript:alert(1)', textProp, urlProp)).toBeNull();
   });
+
+  it('validates image properties as attachment links or http(s) URLs', () => {
+    const imageProp: PropertySchema<'image'> = {
+      id: 'p_img',
+      name: 'Cover',
+      type: 'image',
+      config: {},
+    };
+    expect(validatePropertyValue('attachments/20261211-cover-abc12345.png', imageProp)).toEqual({
+      success: true,
+      value: 'attachments/20261211-cover-abc12345.png',
+    });
+    expect(validatePropertyValue('./attachments/cover.jpg', imageProp)).toEqual({
+      success: true,
+      value: 'attachments/cover.jpg',
+    });
+    expect(validatePropertyValue('https://example.com/cover.png', imageProp)).toEqual({
+      success: true,
+      value: 'https://example.com/cover.png',
+    });
+    expect(validatePropertyValue('', imageProp)).toEqual({ success: true, value: null });
+    // Inline base64 payloads and path traversal are never stored as image values.
+    expect(
+      validatePropertyValue('data:image/png;base64,iVBORw0KGgo=', imageProp).success,
+    ).toBe(false);
+    expect(validatePropertyValue('attachments/../secret.png', imageProp).success).toBe(false);
+    expect(validatePropertyValue('not a url', imageProp).success).toBe(false);
+    expect(validatePropertyValue(42 as unknown as string, imageProp).success).toBe(false);
+
+    expect(coercePropertyValue('attachments/cover.png', textProp, imageProp)).toBe(
+      'attachments/cover.png',
+    );
+    expect(coercePropertyValue('example.com/cover.png', textProp, imageProp)).toBe(
+      'https://example.com/cover.png',
+    );
+    expect(coercePropertyValue('hello world', textProp, imageProp)).toBeNull();
+    expect(coercePropertyValue(42, textProp, imageProp)).toBeNull();
+  });
 });

@@ -5,6 +5,7 @@ import {
   CheckSquare,
   Globe,
   Hash,
+  Image as ImageIcon,
   Link2,
   ListChecks,
   Plus,
@@ -35,6 +36,7 @@ export const PROPERTY_TYPE_META: Record<
 > = {
   text: { label: 'Text', description: 'Single-line text', icon: Type },
   url: { label: 'URL', description: 'Website hyperlink', icon: Globe },
+  image: { label: 'Image', description: 'Uploaded image (e.g. a book cover)', icon: ImageIcon },
   number: { label: 'Number', description: 'Integer, decimal, or currency', icon: Hash },
   date: { label: 'Date', description: 'Calendar date or timestamp', icon: Calendar },
   checkbox: { label: 'Checkbox', description: 'True / false toggle', icon: CheckSquare },
@@ -60,6 +62,8 @@ function defaultConfigForType(
       return { placeholder: '' };
     case 'url':
       return { placeholder: 'https://...' };
+    case 'image':
+      return {};
     case 'number':
       return { format: 'decimal', precision: 1 };
     case 'date':
@@ -174,7 +178,7 @@ export function PropertyConfigForm({
       };
     } else if (propType === 'date') {
       config = { includeTime };
-    } else if (propType === 'checkbox') {
+    } else if (propType === 'checkbox' || propType === 'image') {
       config = {};
     } else if (propType === 'select' || propType === 'multi_select') {
       config = { options };

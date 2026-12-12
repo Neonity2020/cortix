@@ -9,6 +9,7 @@ export type OptionId = string;
 export type PropertyType =
   | 'text'
   | 'url'
+  | 'image'
   | 'number'
   | 'date'
   | 'checkbox'
@@ -35,6 +36,9 @@ export interface SelectOption {
 export interface PropertyConfigMap {
   text: { placeholder?: string };
   url: { placeholder?: string };
+  // Image value is a string: an `attachments/<filename>` relative link
+  // (uploaded file) or an external http(s) image URL.
+  image: Record<string, never>;
   number: { format?: 'integer' | 'decimal' | 'currency'; precision?: number };
   date: { includeTime?: boolean };
   checkbox: Record<string, never>;

@@ -19,6 +19,7 @@ const MIME_TO_EXTENSION: Record<string, string> = {
   'image/bmp': 'bmp',
   'image/x-icon': 'ico',
   'image/vnd.microsoft.icon': 'ico',
+  'application/pdf': 'pdf',
 };
 
 const EXTENSION_TO_MIME: Record<string, string> = {
@@ -31,9 +32,34 @@ const EXTENSION_TO_MIME: Record<string, string> = {
   avif: 'image/avif',
   bmp: 'image/bmp',
   ico: 'image/x-icon',
+  pdf: 'application/pdf',
 };
 
 const SAFE_FILENAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,179}$/;
+
+export type AttachmentKind = 'image' | 'pdf';
+
+/**
+ * Classifies a candidate file as a supported attachment kind (`image` or
+ * `pdf`) from its MIME type, falling back to its filename extension.
+ * Returns null for anything else.
+ */
+export function attachmentKindForFile(name: string, mimeType: string): AttachmentKind | null {
+  const mime = mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
+  if (mime.startsWith('image/')) return 'image';
+  if (mime === 'application/pdf') return 'pdf';
+
+  const ext = /\.([a-zA-Z0-9]+)$/.exec(name.trim())?.[1]?.toLowerCase();
+  if (ext && ext in EXTENSION_TO_MIME) {
+    return EXTENSION_TO_MIME[ext] === 'application/pdf' ? 'pdf' : 'image';
+  }
+  return null;
+}
+
+/** Returns true when `name` carries a `.pdf` extension. */
+export function isPdfAttachmentFilename(name: string): boolean {
+  return /\.pdf$/i.test(name.trim());
+}
 
 /**
  * Validates and normalizes an attachment relative link such as
@@ -83,7 +109,8 @@ export function extractAttachmentFilename(src: string): string | null {
 }
 
 /**
- * Resolves a safe image file extension from a MIME type or original filename.
+ * Resolves a safe attachment file extension from a MIME type or original
+ * filename (images and PDF). Falls back to the filename extension, then `png`.
  */
 export function extensionForImageMime(mimeType: string, originalName?: string): string {
   const normalizedMime = mimeType.split(';')[0]?.trim().toLowerCase() ?? '';

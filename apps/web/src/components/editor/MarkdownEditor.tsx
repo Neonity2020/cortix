@@ -9,10 +9,15 @@ import {
   type ClipboardEvent as ReactClipboardEvent,
   type DragEvent as ReactDragEvent,
 } from 'react';
-import { normalizeEditorMarkdown } from '@cortix/core';
 import {
-  extractImageFilesFromDataTransfer,
-  saveImageAttachment,
+  attachmentKindForFile,
+  normalizeEditorMarkdown,
+  type AttachmentKind,
+} from '@cortix/core';
+import {
+  extractAttachmentFilesFromDataTransfer,
+  saveAttachmentFile,
+  type SavedAttachment,
 } from '@/lib/attachments';
 import { cn } from '@/lib/cn';
 import { useI18n } from '@/lib/i18n';
@@ -31,6 +36,12 @@ type EditorMode = 'rich' | 'source';
 interface ImageStatusNotice {
   kind: 'saving' | 'saved' | 'error';
   message: string;
+}
+
+interface SavedAttachmentItem {
+  saved: SavedAttachment;
+  kind: AttachmentKind;
+  label: string;
 }
 
 interface MarkdownEditorProps {
@@ -102,26 +113,29 @@ export function MarkdownEditor({
   const formatImageError = useCallback((err: unknown): string => {
     const translate = tRef.current;
     if (err instanceof Error) {
-      if (err.message === 'IMAGE_TOO_LARGE') {
+      if (err.message === 'IMAGE_TOO_LARGE' || err.message === 'FILE_TOO_LARGE') {
         return translate('editor.image.errorTooLarge');
       }
-      if (err.message === 'UNSUPPORTED_IMAGE_TYPE') {
+      if (
+        err.message === 'UNSUPPORTED_IMAGE_TYPE' ||
+        err.message === 'UNSUPPORTED_ATTACHMENT_TYPE'
+      ) {
         return translate('editor.image.errorUnsupported');
       }
-      if (err.message === 'EMPTY_IMAGE') {
+      if (err.message === 'EMPTY_IMAGE' || err.message === 'EMPTY_FILE') {
         return translate('editor.image.errorEmpty');
       }
     }
     return translate('editor.image.errorSaveFailed');
   }, []);
 
-  const openImageFilePicker = useCallback(() => {
+  const openAttachmentFilePicker = useCallback(() => {
     fileInputRef.current?.click();
   }, []);
 
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
 
-  const handleImageFiles = useCallback(
+  const handleAttachmentFiles = useCallback(
     async (files: File[], insertAtPos?: number) => {
       if (files.length === 0) return;
 
@@ -130,11 +144,13 @@ export function MarkdownEditor({
         message: tRef.current('editor.image.saving'),
       });
 
-      const savedList = [];
+      const savedList: SavedAttachmentItem[] = [];
       try {
         for (const file of files) {
-          const saved = await saveImageAttachment(file);
-          savedList.push(saved);
+          const kind = attachmentKindForFile(file.name, file.type);
+          if (!kind) continue;
+          const saved = await saveAttachmentFile(file);
+          savedList.push({ saved, kind, label: file.name || saved.alt });
         }
       } catch (err) {
         showTransientNotice(
@@ -147,14 +163,25 @@ export function MarkdownEditor({
       if (savedList.length === 0) return;
 
       if (modeRef.current === 'rich' && editorRef.current) {
-        const nodes = savedList.map((item) => ({
-          type: 'image',
-          attrs: {
-            src: item.relativePath,
-            alt: item.alt,
-            title: null,
-          },
-        }));
+        // Images become image nodes; PDFs become link-marked text so they
+        // round-trip through Markdown as ordinary `[name](attachments/...pdf)`
+        // links and stay clickable in rendered output.
+        const nodes = savedList.map((item) =>
+          item.kind === 'image'
+            ? {
+                type: 'image' as const,
+                attrs: {
+                  src: item.saved.relativePath,
+                  alt: item.saved.alt,
+                  title: null,
+                },
+              }
+            : {
+                type: 'text' as const,
+                text: item.label,
+                marks: [{ type: 'link' as const, attrs: { href: item.saved.relativePath } }],
+              },
+        );
 
         if (typeof insertAtPos === 'number') {
           editorRef.current
@@ -166,11 +193,16 @@ export function MarkdownEditor({
           editorRef.current.chain().focus().insertContent(nodes).run();
         }
       } else {
-        // Source mode: insert clean relative Markdown image links at caret
+        // Source mode: insert clean relative Markdown links at caret —
+        // images as `![alt](...)`, PDFs as `[filename](...)`.
         const snippet = savedList
           .map((item) => {
-            const escapedAlt = item.alt.replace(/([[\]])/g, '\\$1');
-            return `![${escapedAlt}](${item.relativePath})`;
+            if (item.kind === 'image') {
+              const escapedAlt = item.saved.alt.replace(/([[\]])/g, '\\$1');
+              return `![${escapedAlt}](${item.saved.relativePath})`;
+            }
+            const escapedLabel = item.label.replace(/([[\]])/g, '\\$1');
+            return `[${escapedLabel}](${item.saved.relativePath})`;
           })
           .join('\n\n');
 
@@ -202,7 +234,7 @@ export function MarkdownEditor({
           kind: 'saved',
           message:
             savedList.length === 1
-              ? tRef.current('editor.image.savedOne', { path: last.relativePath })
+              ? tRef.current('editor.image.savedOne', { path: last.saved.relativePath })
               : tRef.current('editor.image.savedMany', { count: savedList.length }),
         },
         3000,
@@ -211,15 +243,15 @@ export function MarkdownEditor({
     [formatImageError, showTransientNotice],
   );
 
-  const handleImageFilesRef = useRef(handleImageFiles);
-  handleImageFilesRef.current = handleImageFiles;
+  const handleAttachmentFilesRef = useRef(handleAttachmentFiles);
+  handleAttachmentFilesRef.current = handleAttachmentFiles;
 
   const resolvedPlaceholder = placeholder ?? t('editor.placeholder');
   const extensions = useMemo(
     () =>
       createMarkdownEditorExtensions(resolvedPlaceholder, {
-        onImageFiles: (files, pos) => {
-          void handleImageFilesRef.current(files, pos);
+        onAttachmentFiles: (files, pos) => {
+          void handleAttachmentFilesRef.current(files, pos);
         },
         onHtmlBase64Error: (err) => {
           showTransientNotice(
@@ -301,7 +333,7 @@ export function MarkdownEditor({
             const chosen = current.items[current.selectedIndex];
             if (chosen && editorRef.current) {
               chosen.run(editorRef.current, current.trigger.range, {
-                onPickImage: openImageFilePicker,
+                onPickAttachment: openAttachmentFilePicker,
               });
               setSlashTrigger(null);
             }
@@ -387,47 +419,47 @@ export function MarkdownEditor({
     (item: SlashCommandItem) => {
       if (!editor || !slashTrigger) return;
       item.run(editor, slashTrigger.range, {
-        onPickImage: openImageFilePicker,
+        onPickAttachment: openAttachmentFilePicker,
       });
       setSlashTrigger(null);
     },
-    [editor, slashTrigger, openImageFilePicker],
+    [editor, slashTrigger, openAttachmentFilePicker],
   );
 
   const handleSourcePaste = useCallback(
     (e: ReactClipboardEvent<HTMLTextAreaElement>) => {
-      const files = extractImageFilesFromDataTransfer(e.clipboardData);
+      const files = extractAttachmentFilesFromDataTransfer(e.clipboardData);
       if (files.length === 0) return;
       e.preventDefault();
-      void handleImageFiles(files);
+      void handleAttachmentFiles(files);
     },
-    [handleImageFiles],
+    [handleAttachmentFiles],
   );
 
   const handleSourceDrop = useCallback(
     (e: ReactDragEvent<HTMLTextAreaElement>) => {
-      const files = extractImageFilesFromDataTransfer(e.dataTransfer);
+      const files = extractAttachmentFilesFromDataTransfer(e.dataTransfer);
       if (files.length === 0) return;
       e.preventDefault();
-      void handleImageFiles(files);
+      void handleAttachmentFiles(files);
     },
-    [handleImageFiles],
+    [handleAttachmentFiles],
   );
 
   return (
     <div className="space-y-2">
-      {/* Hidden file input for Toolbar Image button and /image slash command */}
+      {/* Hidden file input for Toolbar attachment button and /image slash command */}
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/*,application/pdf"
         multiple
         className="hidden"
         onChange={(e) => {
           const picked = e.target.files ? Array.from(e.target.files) : [];
           e.target.value = '';
           if (picked.length > 0) {
-            void handleImageFiles(picked);
+            void handleAttachmentFiles(picked);
           }
         }}
       />
@@ -508,7 +540,7 @@ export function MarkdownEditor({
           {editor && (
             <EditorToolbar
               editor={editor}
-              onInsertImage={openImageFilePicker}
+              onInsertAttachment={openAttachmentFilePicker}
             />
           )}
           <EditorContent editor={editor} />

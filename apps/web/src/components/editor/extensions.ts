@@ -1,12 +1,13 @@
 import { Extension, type AnyExtension } from '@tiptap/core';
+import type { MarkdownExtensionOptions } from '@tiptap/markdown';
 import { TableKit } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
-import { looksLikeMarkdown } from '@cortix/core';
+import { looksLikeMarkdown, maskCjkPunctuationForEmphasis } from '@cortix/core';
 import {
-  extractImageFilesFromDataTransfer,
+  extractAttachmentFilesFromDataTransfer,
   isImageOnlyHtml,
   replaceBase64ImagesInHtml,
 } from '@/lib/attachments';
@@ -15,40 +16,41 @@ import { CodeBlockCopyExtension } from './CodeBlockCopyExtension';
 import { CortixTaskItem, CortixTaskList } from './TriStateTaskList';
 
 const PASTE_MARKDOWN_KEY = new PluginKey('cortixPasteMarkdown');
-const PASTE_IMAGE_KEY = new PluginKey('cortixPasteImage');
+const PASTE_ATTACHMENT_KEY = new PluginKey('cortixPasteAttachment');
 
-export interface ImageTransferCallbacks {
-  onImageFiles: (files: File[], insertAtPos?: number) => void;
+export interface AttachmentTransferCallbacks {
+  onAttachmentFiles: (files: File[], insertAtPos?: number) => void;
   onHtmlBase64Error?: (err: unknown) => void;
 }
 
 /**
- * Intercepts image paste (screenshots, browser Copy Image, Finder file copies,
- * and rich HTML containing inline `data:image/...;base64,...` images) and drag-drop,
- * persisting binary images into the user's attachments directory and referencing
- * them by clean relative links (`attachments/<filename>`).
+ * Intercepts attachment paste (screenshots, browser Copy Image, Finder file
+ * copies of images or PDFs, and rich HTML containing inline
+ * `data:image/...;base64,...` images) and drag-drop, persisting binary files
+ * into the user's attachments directory and referencing them by clean
+ * relative links (`attachments/<filename>`).
  */
-function createPasteAndDropImageExtension(callbacks: ImageTransferCallbacks) {
+function createPasteAndDropAttachmentsExtension(callbacks: AttachmentTransferCallbacks) {
   return Extension.create({
-    name: 'cortixPasteAndDropImage',
+    name: 'cortixPasteAndDropAttachments',
 
     addProseMirrorPlugins() {
       const { editor } = this;
       return [
         new Plugin({
-          key: PASTE_IMAGE_KEY,
+          key: PASTE_ATTACHMENT_KEY,
           props: {
             handlePaste(_view, event) {
               const clipboard = event.clipboardData;
               if (!clipboard) return false;
 
               const html = clipboard.getData('text/html') ?? '';
-              const imageFiles = extractImageFilesFromDataTransfer(clipboard);
+              const attachmentFiles = extractAttachmentFilesFromDataTransfer(clipboard);
 
-              // 1. Direct image paste (screenshot, Copy Image, or Finder image copy)
-              if (imageFiles.length > 0 && isImageOnlyHtml(html)) {
+              // 1. Direct file paste (screenshot, Copy Image, or Finder image/PDF copy)
+              if (attachmentFiles.length > 0 && isImageOnlyHtml(html)) {
                 event.preventDefault();
-                callbacks.onImageFiles(imageFiles);
+                callbacks.onAttachmentFiles(attachmentFiles);
                 return true;
               }
 
@@ -72,15 +74,15 @@ function createPasteAndDropImageExtension(callbacks: ImageTransferCallbacks) {
 
             handleDrop(view, event, _slice, moved) {
               if (moved) return false;
-              const imageFiles = extractImageFilesFromDataTransfer(event.dataTransfer);
-              if (imageFiles.length === 0) return false;
+              const attachmentFiles = extractAttachmentFilesFromDataTransfer(event.dataTransfer);
+              if (attachmentFiles.length === 0) return false;
 
               event.preventDefault();
               const coords = view.posAtCoords({
                 left: event.clientX,
                 top: event.clientY,
               });
-              callbacks.onImageFiles(imageFiles, coords?.pos);
+              callbacks.onAttachmentFiles(attachmentFiles, coords?.pos);
               return true;
             },
           },
@@ -133,7 +135,7 @@ const PasteMarkdown = Extension.create({
 
 export function createMarkdownEditorExtensions(
   placeholderText: string,
-  imageCallbacks: ImageTransferCallbacks,
+  attachmentCallbacks: AttachmentTransferCallbacks,
 ): AnyExtension[] {
   return [
     StarterKit.configure({
@@ -175,9 +177,23 @@ export function createMarkdownEditorExtensions(
       markedOptions: {
         gfm: true,
         breaks: false,
+        // CommonMark flanking rules refuse to close emphasis when CJK
+        // sentence punctuation sits directly against the closing `**`
+        // with text after it (e.g. `**重点。**后续`) — normal Chinese
+        // typesetting has no spaces there. Masking CJK punctuation in
+        // marked's delimiter-matching copy fixes bold/italic rendering
+        // without altering the stored Markdown. See @cortix/core.
+        // Cast: marked's setOptions types hooks as a full Hooks class
+        // instance, but its runtime only calls hooks?.emStrongMask and
+        // tiptap-markdown forwards this object verbatim to setOptions.
+        hooks: {
+          emStrongMask(src: string) {
+            return maskCjkPunctuationForEmphasis(src);
+          },
+        } as unknown as NonNullable<MarkdownExtensionOptions['markedOptions']>['hooks'],
       },
     }),
-    createPasteAndDropImageExtension(imageCallbacks),
+    createPasteAndDropAttachmentsExtension(attachmentCallbacks),
     PasteMarkdown,
   ];
 }
